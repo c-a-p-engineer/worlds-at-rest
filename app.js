@@ -59,7 +59,7 @@ async function init(){
   const d=jst();
   if(!paused&&(d.getUTCDate()!==when.day||Math.floor(d.getUTCHours()/3)!==when.slot))location.reload();
  },60000);
- function draw(now){const dt=last?Math.min(.045,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateFlight(age);ren.render(scene,cam)requestAnimationFrame(draw)}
+ function draw(now){const dt=last?Math.min(.045,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateFlight(age);ren.render(scene,cam);requestAnimationFrame(draw)}
  requestAnimationFrame(draw);
 }
 init().catch(async()=>{
