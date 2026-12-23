@@ -2,7 +2,7 @@ import {canvasPhotos,drawPhotos} from './photos.js';
 export function fallback({canvas,state,context}){
  const c=canvas.getContext('2d');if(!c)return false;
  const P=Math.PI;
- const layer=document.createElement('canvas');layer.width=416;layer.height=180;
+ const layer=document.createElement('canvas');layer.width=320;layer.height=140;
  const lc=layer.getContext('2d'), pixels=lc.createImageData(layer.width,layer.height), d=pixels.data;
  const pictures=canvasPhotos();let cloudFrame=-1;
  const tilt=(t)=>Math.sin(t*.08)*.9;
@@ -49,9 +49,9 @@ export function fallback({canvas,state,context}){
   }
  }
  function clouds(w,h,t,photo){
-  const tick=Math.floor(t*10);const sw=layer.width,sh=layer.height;
+  const tick=Math.floor(t*8);const sw=layer.width,sh=layer.height;
   if(tick!==cloudFrame){
-   cloudFrame=tick;const tt=tick*.1,u=t*.017;const open=(1+Math.sin(t*.066-.65))/2;
+   cloudFrame=tick;const tt=tick/8,u=t*.017;const open=(1+Math.sin(t*.066-.65))/2;
    const density=(context.weather==='雲海'?.401:context.weather==='霞'?.431:.460)-.054*open;
    const [sr,sg,sb]=tones.sh,[hr,hg,hb]=tones.cloud;
    for(let j=0;j<sh;j++){

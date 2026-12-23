@@ -138,9 +138,9 @@ async function init(){
 }
 init().catch(async()=>{
  try{
-  const {fallback}=await import('./fallback.js?v=photoplates01');
+  const {fallback}=await import('./fallback.js?v=photoplates02');
   // WebGL may already have reserved the original canvas before failing.
   const old=$('world'),canvas=old.cloneNode(false);old.replaceWith(canvas);
-  if(!fallback({canvas,context:when,state(now){const dt=last?Math.min(.06,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateHud(age,null,41+8*Math.sin(age*.11));return age}}))throw new Error('Canvas unavailable');
+  if(!fallback({canvas,context:when,state(now){const dt=last?Math.min(.25,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateHud(age,null,41+8*Math.sin(age*.11));return age}}))throw new Error('Canvas unavailable');
  }catch{error.hidden=false}
 });
