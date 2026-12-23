@@ -1,9 +1,10 @@
+import {canvasPhotos,drawPhotos} from './photos.js';
 export function fallback({canvas,state,context}){
  const c=canvas.getContext('2d');if(!c)return false;
  const P=Math.PI;
  const layer=document.createElement('canvas');layer.width=416;layer.height=180;
  const lc=layer.getContext('2d'), pixels=lc.createImageData(layer.width,layer.height), d=pixels.data;
- const terrain=document.createElement('canvas');let cloudFrame=-1;
+ const pictures=canvasPhotos();let cloudFrame=-1;
  const tilt=(t)=>Math.sin(t*.08)*.9;
  const c01=x=>Math.min(1,Math.max(0,x));const lerp=(a,b,t)=>a+(b-a)*t;const ease=x=>{const z=c01(x);return z*z*(3-2*z)};
  let seed=(context.seed||407)*31+71;const grid=new Float32Array(128*128);
@@ -47,7 +48,7 @@ export function fallback({canvas,state,context}){
    blend.addColorStop(0,palettes[k]);blend.addColorStop(c01(gx/w),palettes[k]);blend.addColorStop(Math.max(c01(gx/w)+.02,.98),'#0000');ps.push([w,h]);poly(ps,blend)
   }
  }
- function clouds(w,h,t){
+ function clouds(w,h,t,photo){
   const tick=Math.floor(t*10);const sw=layer.width,sh=layer.height;
   if(tick!==cloudFrame){
    cloudFrame=tick;const tt=tick*.1,u=t*.017;const open=(1+Math.sin(t*.066-.65))/2;
@@ -68,9 +69,13 @@ export function fallback({canvas,state,context}){
    }
    lc.putImageData(pixels,0,0);
   }
-  c.drawImage(layer,0,h*(.465+.007*tilt(t)),w,h*.575);
+  c.save();c.globalAlpha=photo?.36:1;c.drawImage(layer,0,h*(.465+.007*tilt(t)),w,h*.575);c.restore();
  }
- function flight(w,h,t){skies(w,h,t);ground(w,h,t);clouds(w,h,t)}
+ function flight(w,h,t){
+  skies(w,h,t);ground(w,h,t);const real=drawPhotos(c,pictures,context,w,h,t);
+  if(real){const px=w*(.335+.023*Math.sin(t*.040)),py=h*(context.dusk?.40:context.night?.24:.246),r=Math.min(w,h)*.32;const halo=c.createRadialGradient(px,py,0,px,py,r);halo.addColorStop(0,context.night?'#d9eaff42':'#fff7d93d');halo.addColorStop(.20,context.night?'#dadfff14':'#fff4d822');halo.addColorStop(1,'#fff0');c.fillStyle=halo;c.fillRect(px-r,py-r,r*2,r*2)}
+  clouds(w,h,t,real)
+ }
  let prev=0;
  function frame(now){if(now-prev>=26){
   prev=now;const t=state(now);const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,1.5);

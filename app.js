@@ -1,3 +1,4 @@
+import {photoPaths,photoAspects,photoTone,openness} from './photos.js';
 const $=id=>document.getElementById(id);
 const pause=$('pause'),error=$('error'),screen=$('screen'),sound=$('sound'),hud=$('hud'),hudToggle=$('hud-toggle'),heading=$('heading'),altitude=$('altitude'),horizon=$('horizon');
 hudToggle.onclick=()=>{hud.hidden=!hud.hidden;hudToggle.setAttribute('aria-pressed',String(!hud.hidden));hudToggle.blur();reveal()};
@@ -49,15 +50,36 @@ async function init(){
  ambient(scene,shades[2],0x6b6b7d,when.night?1.5:2,shades[2]);scene.fog=new T.FogExp2(shades[1],when.weather==='霞'?.012:.005);
  const lightDir=V(-.38,when.dusk?.21:when.night?.4:.58,-.83).normalize();
  const celestial=new T.Color(when.night?0xb3d3ff:when.dusk?0xffcb9b:0xfff2ce);
+ const textureLoader=new T.TextureLoader();
+ const basePhoto=when.night||when.dusk?1:0, imgReady=[false,false], tone=photoTone(when);
+ const matsize=new T.Vector2();
+ const range=new T.Vector2(photoAspects[basePhoto],photoAspects[2]);
+ const photoUniform={viewport:{value:matsize},photoA:{value:textureLoader.load(photoPaths[basePhoto],tex=>{tex.colorSpace=T.SRGBColorSpace;imgReady[0]=true})},
+  photoB:{value:textureLoader.load(photoPaths[2],tex=>{tex.colorSpace=T.SRGBColorSpace;imgReady[1]=true})},useA:{value:0},useB:{value:0},photoMix:{value:0},roll:{value:0},aspect:{value:range},
+  photoColor:{value:V(...tone)},slide:{value:0},photoOffset:{value:basePhoto===1?-.034:.022}};
  const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
-   uniforms:{high:{value:new T.Color(shades[0])},horizon:{value:new T.Color(shades[1])},sun:{value:celestial},dir:{value:lightDir}},
+   uniforms:{high:{value:new T.Color(shades[0])},horizon:{value:new T.Color(shades[1])},sun:{value:celestial},dir:{value:lightDir},...photoUniform},
    vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`varying vec3 p;uniform vec3 high,horizon,sun,dir;
+    uniform vec2 viewport,aspect;uniform vec3 photoColor;uniform sampler2D photoA,photoB;
+    uniform float photoMix,useA,useB,slide,roll,photoOffset;
+    vec2 frameUV(vec2 v,float a,float offset){
+     float screen=viewport.x/viewport.y;
+     vec2 overscan=max(vec2(screen/a,a/screen),vec2(1.))*1.25;
+     v=vec2(cos(roll)*v.x+sin(roll)*v.y,-sin(roll)*v.x+cos(roll)*v.y);
+     return (v+vec2(-slide,offset))/overscan+.5;
+    }
+
     void main(){
       vec3 view=normalize(p);float h=max(view.y,0.);float sc=pow(h,.58);
       float c=max(0.,dot(view,dir));float bloom=.30*pow(c,8.)+.25*pow(c,32.)+.38*pow(c,180.);
       float disc=smoothstep(.99947,.99979,c);
       vec3 skyColor=mix(horizon,high,sc);skyColor=mix(skyColor,sun,min(.76,bloom));skyColor=mix(skyColor,sun*1.15,disc);
+      vec2 v=gl_FragCoord.xy/viewport-.5;
+      if(useA>.5){vec3 A=texture2D(photoA,frameUV(v,aspect.x,photoOffset)).rgb*photoColor;
+        skyColor=A+sun*bloom*.10;}
+      if(useB>.5){vec3 B=texture2D(photoB,frameUV(v,aspect.y,.0)).rgb*photoColor;
+        skyColor=mix(skyColor,B+sun*bloom*.08,photoMix);}
       gl_FragColor=vec4(skyColor,1.);
     #include <colorspace_fragment>
     }`}));
@@ -66,7 +88,7 @@ async function init(){
  const water=new T.Mesh(new T.PlaneGeometry(700,700),std(when.night?0x1f3952:0x387989,.65));water.rotation.x=-PI/2;scene.add(water);
  const land=new T.PlaneGeometry(390,390,91,91);land.rotateX(-PI/2);const pp=land.attributes.position;const cols=[];
  for(let i=0;i<pp.count;i++){const x=pp.getX(i),z=pp.getZ(i),field=Math.sin(x*.082+z*.021)*Math.cos(z*.073)+.52*Math.sin(z*.119-x*.125)+.28*Math.sin(x*.23+z*.17);const valley=when.land==='渓谷'?Math.exp(-Math.pow((x-19*Math.sin(z*.023))/17,2))*16:0;const coast=65+16*Math.sin(z*.025)+(when.land==='海岸'?-17:when.land==='渓谷'?8:0);const cst=Math.max(0,(x-coast)*.95);const y=4+17*Math.max(0,(field+.6))**1.35-valley-cst;pp.setY(i,y);let c=new T.Color(y>25?0xd6dce1:y>16?0x777c79:y>7?0x526963:y>1?0x767a65:0x476e72);c.multiplyScalar(.76+r()*.24);cols.push(c.r,c.g,c.b)}
- land.setAttribute('color',new T.Float32BufferAttribute(cols,3));land.computeVertexNormals();scene.add(new T.Mesh(land,new T.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:1})));
+ land.setAttribute('color',new T.Float32BufferAttribute(cols,3));land.computeVertexNormals();const landscape=new T.Mesh(land,new T.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:1}));scene.add(landscape);
  const floatClouds=`
    float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
    float valueNoise(vec2 p){
@@ -76,10 +98,10 @@ async function init(){
    float fb(vec2 p){return valueNoise(p)*.51+valueNoise(p*2.07+vec2(4.8,2.1))*.27+valueNoise(p*4.23+vec2(-1.8,8.4))*.15+valueNoise(p*8.21)*.07;}
  `;
  function cloudPlane(height,offset,coverage){
-  const U={time:{value:0},coverage:{value:coverage},offset:{value:offset},low:{value:new T.Color(when.night?0x47709c:when.dusk?0xb79fb9:0x86abc7)},white:{value:new T.Color(when.night?0xc2d0e6:when.dusk?0xffdec2:0xf6faff)},farColor:{value:new T.Color(shades[1])}};
+  const U={time:{value:0},coverage:{value:coverage},offset:{value:offset},opacity:{value:1},low:{value:new T.Color(when.night?0x47709c:when.dusk?0xb79fb9:0x86abc7)},white:{value:new T.Color(when.night?0xc2d0e6:when.dusk?0xffdec2:0xf6faff)},farColor:{value:new T.Color(shades[1])}};
   const m=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:T.DoubleSide,
    vertexShader:`varying vec3 world;void main(){vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-   fragmentShader:`varying vec3 world;uniform float time,coverage,offset;uniform vec3 low,white,farColor;
+   fragmentShader:`varying vec3 world;uniform float time,coverage,offset,opacity;uniform vec3 low,white,farColor;
    `+floatClouds+`
    void main(){
     vec2 q=world.xz*.066+vec2(offset+time*.035,time*.048);
@@ -88,7 +110,7 @@ async function init(){
     float fog=smoothstep(90.,300.,distance(cameraPosition,world));
     vec3 color=mix(mix(low,white,light),farColor,fog*.70);
     float rim=1.-smoothstep(165.,229.,length(world.xz));
-    gl_FragColor=vec4(color,(f*.91+smoothstep(coverage-.09,coverage+.085,n)*.10)*rim);
+    gl_FragColor=vec4(color,(f*.91+smoothstep(coverage-.09,coverage+.085,n)*.10)*rim*opacity);
    #include <colorspace_fragment>
    }`
   });
@@ -101,7 +123,11 @@ async function init(){
   const p=route(a),ahead=route(a+.024);cam.position.copy(p);cam.position.y+=1;
   const tangent=ahead.clone().sub(p).normalize();
   const facing=cam.position.clone().addScaledVector(tangent,30).add(V(0,.4,0));cam.lookAt(facing);cam.rotateZ(-.045*Math.sin(a*.83));
-  sky.position.copy(cam.position);for(const b of banks)b.time.value=t;updateHud(t,tangent,p.y)
+  sky.position.copy(cam.position);ren.getDrawingBufferSize(matsize);
+  const photo=imgReady[0]||imgReady[1];water.visible=!photo;landscape.visible=!photo;
+  photoUniform.useA.value=Number(imgReady[0]);photoUniform.useB.value=Number(imgReady[1]);photoUniform.photoMix.value=imgReady[0]?openness(t,when):1;
+  photoUniform.slide.value=Math.sin(t*.040)*.057;photoUniform.roll.value=Math.sin(t*.038)*.014;
+  for(const b of banks){b.time.value=t;b.opacity.value=photo?.31:1}updateHud(t,tangent,p.y)
  }
  setInterval(()=>{
   const d=jst();
@@ -112,7 +138,7 @@ async function init(){
 }
 init().catch(async()=>{
  try{
-  const {fallback}=await import('./fallback.js?v=cloudsea01');
+  const {fallback}=await import('./fallback.js?v=photoplates01');
   // WebGL may already have reserved the original canvas before failing.
   const old=$('world'),canvas=old.cloneNode(false);old.replaceWith(canvas);
   if(!fallback({canvas,context:when,state(now){const dt=last?Math.min(.06,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateHud(age,null,41+8*Math.sin(age*.11));return age}}))throw new Error('Canvas unavailable');
