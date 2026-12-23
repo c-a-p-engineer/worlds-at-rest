@@ -1,16 +1,34 @@
 const $=id=>document.getElementById(id);
-const pause=$('pause'),error=$('error'),screen=$('screen'),hud=$('hud'),hudToggle=$('hud-toggle'),heading=$('heading'),altitude=$('altitude'),horizon=$('horizon');
+const pause=$('pause'),error=$('error'),screen=$('screen'),sound=$('sound'),hud=$('hud'),hudToggle=$('hud-toggle'),heading=$('heading'),altitude=$('altitude'),horizon=$('horizon');
 hudToggle.onclick=()=>{hud.hidden=!hud.hidden;hudToggle.setAttribute('aria-pressed',String(!hud.hidden));hudToggle.blur();reveal()};
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,age=0,last=0,idle;
 let hudTick=-1;function updateHud(t,v,y){if(Math.floor(t*5)===hudTick)return;hudTick=Math.floor(t*5);const h=v?(Math.atan2(v.x,-v.z)*180/Math.PI+360)%360:(90+t*3.3)%360;heading.value=String(Math.floor(h)).padStart(3,'0')+'°';altitude.value=Math.round(y*30).toLocaleString('ja-JP')+' m';horizon.setAttribute('transform','rotate('+(-5*Math.sin(t*.06))+' 130 45)')}
 function reveal(){document.body.classList.remove('quiet');clearTimeout(idle);if(!paused)idle=setTimeout(()=>{if(!document.querySelector('.controls:focus-within'))document.body.classList.add('quiet')},4500)}
 function button(){pause.setAttribute('aria-pressed',String(paused));pause.textContent=paused?'再生':'一時停止'}
-button();pause.onclick=()=>{paused=!paused;button();pause.blur();reveal()};
+button();pause.onclick=()=>{paused=!paused;button();audioLevel();pause.blur();reveal()};
 for(const evt of ['pointermove','pointerdown','keydown'])document.addEventListener(evt,reveal,{passive:true});
 if(!document.documentElement.requestFullscreen)screen.hidden=true;
 screen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}screen.blur();reveal()};
 document.addEventListener('fullscreenchange',()=>screen.textContent=document.fullscreenElement?'全画面を終了':'全画面');
 reveal();
+let audio,volume,soundOn=false;
+function audioLevel(){
+ if(volume&&audio){volume.gain.setTargetAtTime(soundOn && !paused && !document.hidden ? .10 : 0,audio.currentTime,.12);}
+}
+function soundLabel(){sound.setAttribute('aria-pressed',String(soundOn));sound.textContent=soundOn?'消音':'音を入れる'}
+function makeAudio(){
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('no audio');
+ audio=new C();const size=audio.sampleRate*5,b=audio.createBuffer(1,size,audio.sampleRate),f=b.getChannelData(0);
+ let slow=0; for(let i=0;i<size;i++){slow=(slow+.035*(Math.random()*2-1))/1.035;const tail=Math.min(1,i/1024,(size-1-i)/1024);f[i]=slow*4*tail;}
+ const noise=audio.createBufferSource();noise.buffer=b;noise.loop=true;
+ const gust=audio.createBiquadFilter();gust.type='lowpass';gust.frequency.value=560;gust.Q.value=.45;
+ const whir=audio.createOscillator();whir.type='sine';whir.frequency.value=55;
+ const hum=audio.createGain();hum.gain.value=.042; volume=audio.createGain();volume.gain.value=0;
+ noise.connect(gust).connect(volume);whir.connect(hum).connect(volume);volume.connect(audio.destination);
+ noise.start();whir.start();
+}
+sound.onclick=async()=>{try{if(!audio)makeAudio();if(!soundOn)await audio.resume();soundOn=!soundOn;audioLevel();soundLabel()}catch{soundOn=false;soundLabel();sound.hidden=true}sound.blur();reveal()};
+document.addEventListener('visibilitychange',audioLevel);soundLabel();
 const fmt=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',month:'numeric',day:'numeric',hourCycle:'h23'});
 const jst=()=>new Date(Date.now()+32400000);const rnd=()=>{let h=974129;return ()=>{h=Math.imul(1664525,h)+1013904223|0;return(h>>>0)/4294967296}};
 const when=(()=>{const d=jst(),h=d.getUTCHours(),slot=Math.floor(h/3),seed=(d.getUTCDate()*31+d.getUTCMonth()*7+slot*47);return {h,slot,day:d.getUTCDate(),night:h<5||h>=19,dusk:h>=16&&h<19||h>=5&&h<7,weather:['晴れ','雲海','霞'][seed%3],land:['山岳','渓谷','海岸'][(seed>>1)%3],seed}})();
@@ -19,7 +37,7 @@ async function init(){
  const T=await import('./three.module.js');
  const cv=$('world'),ren=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'low-power'});
  ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.outputColorSpace=T.SRGBColorSpace;
- cv.addEventListener('webglcontextlost',e=>{e.preventDefault();error.hidden=false;paused=true;pauseState()});cv.addEventListener('webglcontextrestored',()=>{error.hidden=true});
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();error.hidden=false;paused=true;button();audioLevel()});cv.addEventListener('webglcontextrestored',()=>{error.hidden=true});
  const cam=new T.PerspectiveCamera(53,1,.15,450);
  const resize=()=>{ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',resize);resize();
  const r=rnd(), V=(x,y,z)=>new T.Vector3(x,y,z), PI=Math.PI;
@@ -50,9 +68,9 @@ async function init(){
   const route=q=>V(center+Math.sin(q)*R,41+Math.sin(q*2)*8+3*Math.cos(q),Math.cos(q)*66);
   craft.position.copy(route(a));const ahead=route(a+.024);
   craft.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(craft.position,ahead,V(0,1,0)));craft.rotateZ(.10+Math.sin(a*1.1)*.09);
-  const p=route(a-.27);cam.position.copy(p);cam.position.y+=7.4;
+  const p=route(a);cam.position.copy(p);cam.position.y+=1;craft.visible=false;
   const tangent=ahead.clone().sub(craft.position).normalize();const right=tangent.clone().cross(V(0,1,0));
-  cam.lookAt(ahead.clone().addScaledVector(right,6.5).add(V(0,3,0)));
+  const facing=cam.position.clone().addScaledVector(tangent,30).add(V(0,.4,0));cam.lookAt(facing);cam.rotateZ(-.045*Math.sin(a*.83));
   cloud.position.x=Math.sin(t*.023)*9;updateHud(t,tangent,craft.position.y)
  }
  setInterval(()=>{
@@ -64,7 +82,7 @@ async function init(){
 }
 init().catch(async()=>{
  try{
-  const {fallback}=await import('./fallback.js');
+  const {fallback}=await import('./fallback.js?v=cockpit01');
   // WebGL may already have reserved the original canvas before failing.
   const old=$('world'),canvas=old.cloneNode(false);old.replaceWith(canvas);
   if(!fallback({canvas,context:when,state(now){const dt=last?Math.min(.06,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateHud(age,null,41+8*Math.sin(age*.11));return age}}))throw new Error('Canvas unavailable');

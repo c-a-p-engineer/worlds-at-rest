@@ -4,11 +4,6 @@ export function fallback({canvas,state,context}){
  function poly(points,col){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill()}
  function lines(x,z,w,h,color){c.fillStyle=color;c.fillRect(x,z,w,h)}
  function gradient(w,h,a,b){let g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,w,h)}
- function airplane(w,h,t){
-  c.save();c.translate(w*.36,h*.65+Math.sin(t*.35)*h*.017);c.scale(Math.min(w,h)/1230,Math.min(w,h)/1230);c.rotate(.045+Math.sin(t*.25)*.16);
-  poly([[-17,11],[-134,43],[-132,27],[-21,-17],[-7,-51],[0,-74],[7,-51],[21,-17],[132,27],[134,43],[17,11],[12,55],[-12,55]],'#bed5df');
-  poly([[0,-72],[9,-27],[17,13],[12,55],[0,59]],'#849db4');poly([[-6,-52],[-8,-25],[7,-25],[6,-52],[0,-61]],'#315878');poly([[9,29],[25,42],[26,49],[9,44],[-26,49],[-25,42],[-9,29]],'#dd9a76');c.restore()
- }
  function flight(w,h,t){
   const colors=context.night?['#171d44','#67678b']:context.dusk?['#464569','#e9a387']:['#3678bb','#b9dce9'];
   gradient(w,h*.88,...colors);c.save();
@@ -23,7 +18,7 @@ export function fallback({canvas,state,context}){
   }
   let clouds=context.weather==='晴れ'?17:context.weather==='霞'?24:45;
   for(let i=0;i<clouds;i++){let x=((i*177.1+w+t*(9+(i%4)*5))%(w*1.5))-w*.25,y=h*(.21+((i*79)%443)/690);let cr=w*(.09+(i%4)*.037);c.save();c.translate(x,y);c.scale(1,.16);let g=c.createRadialGradient(0,0,0,0,0,cr);g.addColorStop(0,context.night?'#c4d0ed5c':'#f8f9fb77');g.addColorStop(1,'#fff0');c.fillStyle=g;c.fillRect(-cr,-cr,2*cr,2*cr);c.restore()}
-  c.restore();airplane(w,h,t)
+  c.restore()
  }
  let prev=0;
  function frame(now){if(now-prev>=31){
