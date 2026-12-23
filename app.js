@@ -46,32 +46,62 @@ async function init(){
  const scene=new T.Scene();
  function ambient(s,sky,floor,p,lc){s.add(new T.HemisphereLight(sky,floor,p));const l=new T.DirectionalLight(lc,2);l.position.set(-9,16,11);s.add(l)}
  const shades=when.night?[0x191f47,0x676287,0xc3ccff]:when.dusk?[0x4c4569,0xffb68b,0xffd1a9]:[0x347ab8,0xc6e9f2,0xfff5df];
- ambient(scene,shades[2],0x6b6b7d,when.night?1.5:2,shades[2]);scene.fog=new T.FogExp2(shades[1],when.weather==='霞'?.016:.008);
- const sphere=new T.SphereGeometry(1,24,14);
- const sky=new T.Mesh(new T.SphereGeometry(390,32,16),new T.ShaderMaterial({side:T.BackSide,uniforms:{high:{value:new T.Color(shades[0])},horizon:{value:new T.Color(shades[1])}},vertexShader:'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p; uniform vec3 high,horizon; void main(){float a=clamp(normalize(p).y*1.65+.15,0.,1.);gl_FragColor=vec4(mix(horizon,high,a),1.); #include <colorspace_fragment>\n}'.replace('; #',';\n#')}));scene.add(sky);
- const glow=new T.Mesh(sphere,basic(shades[2]));glow.position.set(-87,when.dusk?17:62,-140);glow.scale.setScalar(when.night?4:8);scene.add(glow);
+ ambient(scene,shades[2],0x6b6b7d,when.night?1.5:2,shades[2]);scene.fog=new T.FogExp2(shades[1],when.weather==='霞'?.012:.005);
+ const lightDir=V(-.38,when.dusk?.21:when.night?.4:.58,-.83).normalize();
+ const celestial=new T.Color(when.night?0xb3d3ff:when.dusk?0xffcb9b:0xfff2ce);
+ const sky=new T.Mesh(new T.SphereGeometry(390,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+   uniforms:{high:{value:new T.Color(shades[0])},horizon:{value:new T.Color(shades[1])},sun:{value:celestial},dir:{value:lightDir}},
+   vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec3 p;uniform vec3 high,horizon,sun,dir;
+    void main(){
+      vec3 view=normalize(p);float h=max(view.y,0.);float sc=pow(h,.58);
+      float c=max(0.,dot(view,dir));float bloom=.30*pow(c,8.)+.25*pow(c,32.)+.38*pow(c,180.);
+      float disc=smoothstep(.99947,.99979,c);
+      vec3 skyColor=mix(horizon,high,sc);skyColor=mix(skyColor,sun,min(.76,bloom));skyColor=mix(skyColor,sun*1.15,disc);
+      gl_FragColor=vec4(skyColor,1.);
+    #include <colorspace_fragment>
+    }`}));
+ sky.renderOrder=-10;scene.add(sky);
  if(when.night){let pts=[];for(let i=0;i<260;i++){const z=r()*2-1,a=r()*PI*2;pts.push(180*Math.sqrt(1-z*z)*Math.cos(a),Math.abs(175*z)+22,180*Math.sqrt(1-z*z)*Math.sin(a))}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));scene.add(new T.Points(g,new T.PointsMaterial({color:0xdbe9fa,size:.47,fog:false})))}
  const water=new T.Mesh(new T.PlaneGeometry(700,700),std(when.night?0x1f3952:0x387989,.65));water.rotation.x=-PI/2;scene.add(water);
  const land=new T.PlaneGeometry(390,390,91,91);land.rotateX(-PI/2);const pp=land.attributes.position;const cols=[];
  for(let i=0;i<pp.count;i++){const x=pp.getX(i),z=pp.getZ(i),field=Math.sin(x*.082+z*.021)*Math.cos(z*.073)+.52*Math.sin(z*.119-x*.125)+.28*Math.sin(x*.23+z*.17);const valley=when.land==='渓谷'?Math.exp(-Math.pow((x-19*Math.sin(z*.023))/17,2))*16:0;const coast=65+16*Math.sin(z*.025)+(when.land==='海岸'?-17:when.land==='渓谷'?8:0);const cst=Math.max(0,(x-coast)*.95);const y=4+17*Math.max(0,(field+.6))**1.35-valley-cst;pp.setY(i,y);let c=new T.Color(y>25?0xd6dce1:y>16?0x777c79:y>7?0x526963:y>1?0x767a65:0x476e72);c.multiplyScalar(.76+r()*.24);cols.push(c.r,c.g,c.b)}
- land.setAttribute('color',new T.Float32BufferAttribute(cols,3));land.computeVertexNormals();scene.add(new T.Mesh(land,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1})));
- const cloudTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const z=c.getContext('2d'),g=z.createRadialGradient(32,32,3,32,32,32);g.addColorStop(0,'rgba(255,255,255,.75)');g.addColorStop(.4,'rgba(255,255,255,.32)');g.addColorStop(1,'rgba(255,255,255,0)');z.fillStyle=g;z.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
- const cloud=new T.Group();scene.add(cloud);for(let i=0;i<(when.weather==='晴れ'?50:130);i++){const sm=new T.SpriteMaterial({map:cloudTexture,color:when.night?0x9fadd3:0xffffff,depthWrite:false,opacity:.38+r()*.35});const m=new T.Sprite(sm);m.position.set((r()-.5)*290,22+r()*27,(r()-.5)*290);m.scale.set(11+r()*28,3.3+r()*5,1);cloud.add(m)}
- const craft=new T.Group();scene.add(craft);const silver=std(0xe4ecf1,.4),accent=std(0xd26842),canopy=std(0x35597c,.19);
- function ell(sx,sy,sz,mat,x,y,z){let m=new T.Mesh(sphere,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);craft.add(m)}
- ell(.58,.29,2.32,silver,0,0,0);ell(.3,.22,.73,canopy,0,.22,-.63);
- function fin(pts,mat){let p=new T.Shape(pts.map(a=>new T.Vector2(...a)));let g=new T.ExtrudeGeometry(p,{depth:.065,bevelEnabled:false});let m=new T.Mesh(g,mat);m.rotation.x=-PI/2;craft.add(m);return m}
- fin([[0,.7],[2.9,-.15],[2.9,-.48],[.31,-.96],[0,-.96],[-.31,-.96],[-2.9,-.48],[-2.9,-.15]],silver);
- fin([[2.48,.0],[2.9,-.15],[2.9,-.48],[2.48,-.53]],accent);fin([[-2.48,0],[-2.9,-.15],[-2.9,-.48],[-2.48,-.53]],accent);
- const tail=fin([[0,.4],[.71,-.38],[.76,-.83],[0,-.74]],accent);tail.rotation.set(0,-PI/2,0);tail.position.set(0,.14,1.28);
+ land.setAttribute('color',new T.Float32BufferAttribute(cols,3));land.computeVertexNormals();scene.add(new T.Mesh(land,new T.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:1})));
+ const floatClouds=`
+   float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+   float valueNoise(vec2 p){
+      vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash21(a),hash21(a+vec2(1,0)),f.x),mix(hash21(a+vec2(0,1)),hash21(a+vec2(1,1)),f.x),f.y);
+   }
+   float fb(vec2 p){return valueNoise(p)*.51+valueNoise(p*2.07+vec2(4.8,2.1))*.27+valueNoise(p*4.23+vec2(-1.8,8.4))*.15+valueNoise(p*8.21)*.07;}
+ `;
+ function cloudPlane(height,offset,coverage){
+  const U={time:{value:0},coverage:{value:coverage},offset:{value:offset},low:{value:new T.Color(when.night?0x47709c:when.dusk?0xb79fb9:0x86abc7)},white:{value:new T.Color(when.night?0xc2d0e6:when.dusk?0xffdec2:0xf6faff)},farColor:{value:new T.Color(shades[1])}};
+  const m=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:T.DoubleSide,
+   vertexShader:`varying vec3 world;void main(){vec4 w=modelMatrix*vec4(position,1.);world=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+   fragmentShader:`varying vec3 world;uniform float time,coverage,offset;uniform vec3 low,white,farColor;
+   `+floatClouds+`
+   void main(){
+    vec2 q=world.xz*.066+vec2(offset+time*.035,time*.048);
+    float n=fb(q);float f=smoothstep(coverage,coverage+.20,n);
+    float light=clamp(.55+(n-fb(q+vec2(-.21,-.22)))*3.4+(n-coverage)*.72,0.,1.);
+    float fog=smoothstep(90.,300.,distance(cameraPosition,world));
+    vec3 color=mix(mix(low,white,light),farColor,fog*.70);
+    float rim=1.-smoothstep(165.,229.,length(world.xz));
+    gl_FragColor=vec4(color,(f*.91+smoothstep(coverage-.09,coverage+.085,n)*.10)*rim);
+   #include <colorspace_fragment>
+   }`
+  });
+  const o=new T.Mesh(new T.PlaneGeometry(500,500),m);o.rotation.x=-PI/2;o.position.y=height;scene.add(o);return U;
+ }
+ const density=when.weather==='雲海'?.40:when.weather==='霞'?.445:.48;
+ const banks=[cloudPlane(13.3,2.3,density-.022),cloudPlane(19.6,7.7,density+.032),cloudPlane(23.7,18.1,density+.13)];
  function updateFlight(t){const a=t*.058,R=88,center=32;
   const route=q=>V(center+Math.sin(q)*R,41+Math.sin(q*2)*8+3*Math.cos(q),Math.cos(q)*66);
-  craft.position.copy(route(a));const ahead=route(a+.024);
-  craft.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(craft.position,ahead,V(0,1,0)));craft.rotateZ(.10+Math.sin(a*1.1)*.09);
-  const p=route(a);cam.position.copy(p);cam.position.y+=1;craft.visible=false;
-  const tangent=ahead.clone().sub(craft.position).normalize();const right=tangent.clone().cross(V(0,1,0));
+  const p=route(a),ahead=route(a+.024);cam.position.copy(p);cam.position.y+=1;
+  const tangent=ahead.clone().sub(p).normalize();
   const facing=cam.position.clone().addScaledVector(tangent,30).add(V(0,.4,0));cam.lookAt(facing);cam.rotateZ(-.045*Math.sin(a*.83));
-  cloud.position.x=Math.sin(t*.023)*9;updateHud(t,tangent,craft.position.y)
+  sky.position.copy(cam.position);for(const b of banks)b.time.value=t;updateHud(t,tangent,p.y)
  }
  setInterval(()=>{
   const d=jst();
@@ -82,7 +112,7 @@ async function init(){
 }
 init().catch(async()=>{
  try{
-  const {fallback}=await import('./fallback.js?v=cockpit01');
+  const {fallback}=await import('./fallback.js?v=cloudsea01');
   // WebGL may already have reserved the original canvas before failing.
   const old=$('world'),canvas=old.cloneNode(false);old.replaceWith(canvas);
   if(!fallback({canvas,context:when,state(now){const dt=last?Math.min(.06,(now-last)/1000):0;last=now;if(!paused)age+=Math.max(0,dt);updateHud(age,null,41+8*Math.sin(age*.11));return age}}))throw new Error('Canvas unavailable');
