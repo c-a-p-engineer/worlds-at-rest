@@ -1,3 +1,63 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>空に浮かぶ図書館 | worlds at rest</title><style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#122440;color:#fff9eb}body{font-family:system-ui,sans-serif}canvas{position:fixed;width:100%;height:100%;inset:0}.veil{position:fixed;inset:0;background:linear-gradient(180deg,#080f24aa 0%,transparent 26%,transparent 59%,#080d20c9);pointer-events:none}header{position:fixed;top:clamp(20px,5vh,62px);left:clamp(20px,5vw,72px);pointer-events:none}.eyebrow{color:#e8ce9b;letter-spacing:.26em;font-size:10px;font-weight:650}h1,h2{font-family:Georgia,'Yu Mincho','Hiragino Mincho ProN',serif;font-weight:500;margin:10px 0;letter-spacing:.08em}h1{font-size:clamp(25px,5vw,54px)}header p{color:#f9f1dfba;margin:0;font-size:13px;letter-spacing:.08em}footer{position:fixed;bottom:clamp(14px,4vh,56px);left:clamp(14px,5vw,72px);right:clamp(14px,5vw,72px);display:flex;align-items:end;justify-content:space-between;gap:12px}.controls{display:flex;flex-wrap:wrap;gap:8px}.control{appearance:none;border:1px solid #ffefbc42;background:#121c31cf;color:#fff9eb;border-radius:40px;padding:10px 15px;font:inherit;font-size:12px;text-decoration:none;cursor:pointer}.control:focus-visible,a:focus-visible{outline:2px solid #ffd699;outline-offset:4px}.primary{color:#1e2032;background:#f2d7aa;border-color:#f2d7aa;font-weight:700}#status{font-size:11px;color:#eee3cad9;text-align:right;margin:0;max-width:220px}#page{position:fixed;inset:auto 0 clamp(100px,12vh,150px);margin:0 auto;width:min(560px,calc(100% - 32px));padding:clamp(19px,4vw,38px);background:linear-gradient(110deg,#182034f5,#242d43f5);border:1px solid #fbdeb25e;border-radius:5px;box-shadow:0 15px 70px #1115259c;transform:translateY(16px);opacity:0;visibility:hidden;transition:opacity 1s,transform 1s,visibility 1s}#page.open{visibility:visible;opacity:1;transform:none}#page p{font-size:clamp(13px,2.5vw,16px);line-height:1.9;margin:12px 0}#page a{color:#f0d7a4;font-size:11px;margin-right:12px}h2{font-size:clamp(22px,5vw,34px)}@media(max-width:540px){header p{font-size:11px}footer{flex-direction:column;align-items:start}#status{text-align:left}#page{bottom:110px}}@media(prefers-reduced-motion:reduce){#page{transition:none}}
-</style><canvas id="scene" aria-hidden="true"></canvas><div class="veil"></div><header><div class="eyebrow">WORLDS AT REST ／ 静かな世界</div><h1>空に浮かぶ図書館</h1><p>棚をめぐる、小さな雑学ラジオ。</p></header><article id="page"><div class="eyebrow" id="shelf"></div><h2 id="title"></h2><p id="excerpt"></p><a id="source" href="#" target="_blank" rel="noopener noreferrer">出典：日本語版ウィキペディア</a><a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0（要約）</a></article><footer><div class="controls"><button id="listen" class="control primary" aria-pressed="false">聴く</button><button id="pause" class="control" aria-pressed="false">一時停止</button><button id="next" class="control">次の本</button><button id="full" class="control">全画面</button></div><div id="status" role="status">音声は「聴く」で開始</div></footer><script type="module" src="./library.js?v=1"></script></html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+  <title>空に浮かぶ図書館 | Worlds at Rest</title>
+  <link rel="stylesheet" href="./library.css?v=2">
+</head>
+<body data-phase="walk">
+  <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
+  <header class="site-head">
+    <div class="eyebrow">WORLDS AT REST ／ 静かな世界</div>
+    <h1>空に浮かぶ図書館</h1>
+    <p>書架をめぐり、気になる本を一冊。</p>
+  </header>
+  <button id="closed-book" type="button"><span aria-hidden="true">◇</span>本を開く</button>
+  <article id="page" aria-labelledby="title" inert>
+    <div class="spread">
+      <section class="leaf left-leaf">
+        <span class="book-mark" aria-hidden="true">空</span>
+        <div class="folio-label" id="shelf"></div>
+        <h2 id="title" tabindex="-1"></h2>
+        <span class="rule" aria-hidden="true"></span>
+        <span class="folio-number" aria-hidden="true">I</span>
+      </section>
+      <section class="leaf right-leaf" aria-label="本文">
+        <button id="close" class="book-close" type="button"><span aria-hidden="true">×</span> 閉じる</button>
+        <div class="copy" id="book-copy" tabindex="0" aria-label="この本の本文（スクロールできます）">
+          <p id="excerpt"></p>
+          <div class="attribution"><a id="source" target="_blank" rel="noopener noreferrer">ウィキペディア本文へ ↗</a>
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0 ↗</a></div>
+        </div>
+        <span class="folio-number" aria-hidden="true">II</span>
+      </section>
+    </div>
+  </article>
+  <footer>
+    <div class="controls">
+      <button id="listen" class="control primary" type="button" aria-pressed="false">聴く</button>
+      <button id="pause" class="control" type="button" aria-pressed="false">一時停止</button>
+      <button id="next" class="control" type="button">次の本</button>
+      <button id="card-button" class="control card-button" type="button" aria-haspopup="dialog" aria-controls="reading-card"><span>読書カード</span><small id="progress-chip" aria-hidden="true">0 記事</small></button>
+      <button id="full" class="control" type="button">全画面</button>
+    </div>
+    <div id="status" role="status">音声は「聴く」で開始</div>
+  </footer>
+  <dialog id="reading-card" aria-labelledby="card-title">
+    <div class="card-sheet">
+      <div class="card-top"><div><div class="folio-label">空に浮かぶ図書館 ／ 閲覧記録</div><h2 id="card-title">読書カード</h2></div><form method="dialog"><button class="book-close card-close" type="submit"><span aria-hidden="true">×</span> 閉じる</button></form></div>
+      <div class="card-score">
+        <span id="card-percent">割合を取得中</span>
+        <p id="card-count"></p>
+      </div>
+      <div class="card-notes">日本語版ウィキペディアの記事総数に対し、このブラウザで<strong>開いた異なる記事</strong>の割合です。読了の記録ではありません。履歴はこのブラウザにだけ保存します。</div>
+      <p id="card-storage" hidden>履歴を保存できないため、現在のページを開いている間だけ記録します。</p>
+      <h3>最近開いた記事</h3>
+      <p id="card-empty">まだ本を開いていません。</p>
+      <ol id="card-list"></ol>
+      <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
+    </div>
+  </dialog>
+  <script type="module" src="./library.js?v=2"></script>
+</body>
+</html>
