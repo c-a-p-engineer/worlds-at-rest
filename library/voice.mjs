@@ -1,3 +1,3 @@
 const roots=['https://cdn.jsdelivr.net/npm/chibi-runtime@0.1.0/js/','https://unpkg.com/chibi-runtime@0.1.0/js/'];let model;
 async function load(){let e;for(const root of roots){try{return await (await import(root+'tts.mjs')).load('chibi-tts:int4')}catch(err){e=err}}throw e}
-self.onmessage=async({data:{id,text}})=>{try{model??=load().catch(e=>{model=null;throw e});const out=(await model).speak(text,{voice:'mio'}),audio=new Float32Array(out.audio);self.postMessage({id,audio,sampleRate:out.sampleRate},[audio.buffer])}catch(e){self.postMessage({id,error:String(e)})}};
+self.onmessage=async({data:{id,text,voice}})=>{try{model??=load().catch(e=>{model=null;throw e});const out=(await model).speak(text,{voice:voice==='yamato'?'yamato':'mio'}),audio=new Float32Array(out.audio);self.postMessage({id,audio,sampleRate:out.sampleRate},[audio.buffer])}catch(e){self.postMessage({id,error:String(e)})}};

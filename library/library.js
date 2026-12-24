@@ -58,6 +58,13 @@ let last = performance.now(), since = 0, state = 'init';
 let paused = false, audible = true, audioReady = false, audioStarting = false, actx, worker, pending = new Map(), job = 0, token = 0;
 let source, speechAlive = false, narrationFailed = false, shown = 0;
 let advanceOnReady=false;
+const voiceStorageKey='worlds-at-rest.library.chibi-voice.v1';
+const chibiVoices=new Set(['mio','yamato']);
+let voice='mio';
+try {
+  const saved=localStorage.getItem(voiceStorageKey);
+  if(chibiVoices.has(saved))voice=saved;
+} catch {}
 let randomBusy = false, randomRetryAt = 0;
 const shuffle = (id) => allBooks.filter((book)=>id==='all'||book[4]===id).map((book)=>[book,Math.random()]).sort((a,b)=>a[1]-b[1]).map(item=>item[0]);
 let category='all';
@@ -342,7 +349,7 @@ function closeBook() {
 }
 
 function request(text){
-  const active=worker??=new Worker('./voice.mjs',{type:'module'});
+  const active=worker??=new Worker('./voice.mjs?v=10',{type:'module'});
   active.onmessage=e=>{
     if(worker!==active)return;
     const p=pending.get(e.data.id);
@@ -361,7 +368,7 @@ function request(text){
       if(worker===active&&!pending.size){active.terminate();worker=null;}
     },26000);
     pending.set(id,{resolve,reject,timer});
-    active.postMessage({id,text});
+    active.postMessage({id,text,voice});
   });
 }
 let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
@@ -422,7 +429,7 @@ async function playChibi(segment,key) {
     };
     try {
       clip.start();
-      highlight(segment);describe('mio ／ 朗読中');
+      highlight(segment);describe(voice+' ／ 朗読中');
     }catch(error){source=null;cancelSegment=null;reject(error);}
   });
 }
@@ -435,14 +442,14 @@ async function speak() {
     const segment=speechPlan[speechCursor];
     let completed=false;
     try {
-      describe('mioの音声を準備中');
+      describe(voice+'の音声を準備中');
       completed=await playChibi(segment,key);
     } catch { /* Stay on the selected voice even when loading fails. */ }
     if(!stillReading(key))return;
     if(!completed){
       if(unitPause())break;
       narrationFailed=true;
-      describe('mioを再生できません。「朗読を再試行」を押してください。');
+      describe(voice+'を再生できません。「朗読を再試行」を押してください。');
       syncAudioButton();
       break;
     }
@@ -502,6 +509,24 @@ $('listen').onclick=()=>{
   }
   void actx?.resume().catch(()=>{});
   if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
+};
+const voiceChoice=$('voice-choice');
+voiceChoice.value=voice;
+voiceChoice.onchange=()=>{
+  const selected=voiceChoice.value;
+  if(!chibiVoices.has(selected)||voice===selected)return;
+  stop();
+  voice=selected;narrationFailed=false;
+  try {localStorage.setItem(voiceStorageKey,voice);} catch {}
+  syncAudioButton();
+  if(state==='read'&&speechCursor>=speechPlan.length){
+    speechCursor=0;
+    secondsLeft=Math.max(secondsLeft,10);
+  }
+  if(audioReady&&audible){
+    describe(unitPause()?voice+'を選択中 ／ 一時停止':voice+'を選択中');
+    syncPlayback();
+  }else if(state==='read')updateTimer();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&advanceOnReady)syncPlayback();});
 $('pause').onclick=()=>{
