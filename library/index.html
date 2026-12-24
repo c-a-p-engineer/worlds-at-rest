@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
   <title>街の図書館 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=3">
+  <link rel="stylesheet" href="./library.css?v=4">
 </head>
 <body data-phase="walk">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
@@ -19,21 +19,34 @@
   </aside>
   <article id="page" aria-labelledby="title" inert>
     <div class="spread">
+      <svg class="leather" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="leather-grain"><stop stop-color="#7e4738"/><stop offset=".47" stop-color="#4a2930"/><stop offset=".505" stop-color="#49282e"/><stop offset="1" stop-color="#704034"/></linearGradient></defs>
+        <path d="M37 19Q198 1 383 21Q400 23 418 21Q588 1 763 19Q780 21 785 39L797 461Q797 479 774 486Q602 501 417 478Q400 489 384 478Q196 501 26 486Q3 482 3 461L15 39Q19 22 37 19Z" fill="url(#leather-grain)" stroke="#49262a" stroke-width="4"/>
+        <path d="M29 462Q181 482 383 461Q400 478 417 461Q594 482 772 462" fill="none" stroke="#b88856" stroke-width="2" opacity=".8"/>
+        <path d="M27 469Q182 490 383 471Q400 482 417 471Q601 490 774 469" fill="none" stroke="#b88856" stroke-width="1" opacity=".5"/>
+      </svg>
       <button id="close" class="book-close" type="button"><span aria-hidden="true">×</span> 閉じる</button>
       <section class="leaf left-leaf">
         <span class="book-mark" aria-hidden="true">本</span>
-        <div class="folio-label" id="shelf"></div>
-        <h2 id="title" tabindex="-1"></h2>
-        <span class="rule" aria-hidden="true"></span>
+        <div class="front-copy">
+          <span class="book-emblem" id="book-emblem" aria-hidden="true">◇</span>
+          <div class="folio-label" id="shelf"></div>
+          <h2 id="title" tabindex="-1"></h2>
+          <span class="rule" aria-hidden="true"></span>
+          <div id="left-photo"></div>
+          <p class="press-name" aria-hidden="true">街の図書館 蔵書</p>
+        </div>
         <span class="folio-number" aria-hidden="true">I</span>
       </section>
       <section class="leaf right-leaf" aria-label="本文">
+        <div class="reading-time"><span id="book-timer"></span><button id="hold-book" type="button" aria-pressed="false">開いたまま</button></div>
         <div class="copy" id="book-copy" tabindex="0" aria-label="この本の本文（スクロールできます）">
           <div class="reading-text">
             <p id="excerpt"></p>
             <div class="attribution"><a id="source" target="_blank" rel="noopener noreferrer">ウィキペディア本文へ ↗</a>
           <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0 ↗</a></div>
           </div>
+          <div id="mobile-photo"></div>
           <figure id="book-photo" hidden>
             <img id="photo-image" alt="" referrerpolicy="no-referrer">
             <figcaption><a id="photo-file" target="_blank" rel="noopener noreferrer">画像の出典 ↗</a><span id="photo-artist"></span><a id="photo-license" target="_blank" rel="noopener noreferrer"></a></figcaption>
@@ -49,6 +62,12 @@
       <button id="pause" class="control" type="button" aria-pressed="false">一時停止</button>
       <button id="next" class="control" type="button">次の本</button>
       <button id="card-button" class="control card-button" type="button" aria-haspopup="dialog" aria-controls="reading-card"><span>読書カード</span><small id="progress-chip" aria-hidden="true">0 記事</small></button>
+      <label class="category-control" for="category"><span>棚</span>
+        <select id="category" class="control" aria-label="本のカテゴリ">
+          <option value="all">おまかせ</option><option value="space">宇宙</option><option value="life">いきもの</option>
+          <option value="nature">地球・自然</option><option value="history">歴史</option><option value="technology">科学・技術</option><option value="culture">文化</option>
+        </select>
+      </label>
       <button id="full" class="control" type="button">全画面</button>
     </div>
     <div id="status" role="status">音声は「聴く」で開始</div>
@@ -68,6 +87,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=3"></script>
+  <script type="module" src="./library.js?v=4"></script>
 </body>
 </html>

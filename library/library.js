@@ -1,4 +1,37 @@
-const data = [["木星のオーロラ","空の棚","木星","木星にもオーロラがあります。地球と同じように極の近くが光りますが、木星では、火山活動が盛んな衛星イオから来た粒子も、その光に関わっています。木星の空には、遠くの月から届いたものも混じっているのです。"],["シーラカンス","海の棚","シーラカンス","長いあいだ化石で知られていたシーラカンス。生きた仲間が見つかったのは、一九三八年、南アフリカ沖のことでした。この魚のひれには肉厚な付け根があり、左右のひれを交互に動かして泳ぎます。"],["光る海","海の棚","夜光虫","夜の波が青く光ることがあります。その光を生むものの一つが、夜光虫という小さな生き物です。波に揺さぶられたときなどに光るので、暗い海で波の形だけが浮かび上がることがあります。"],["月の海","空の棚","月の海","月の表面に見える暗い模様は、昔から海と呼ばれてきました。けれど、水がたまっているわけではありません。昔、流れ出た溶岩が広がり、冷えて固まった平原です。"],["渡りをする蝶","生き物の棚","オオカバマダラ","北アメリカのオオカバマダラは、寒い季節を越すために、何千キロも移動することがあります。春になって北に戻る旅は、何世代かにまたがります。一匹だけでは終わらない、長い旅です。"],["琥珀","地球の棚","琥珀","琥珀は、昔の木から出た樹脂が長い年月を経て固まったものです。中に小さな虫や植物のかけらが閉じ込められていることもあります。透明な石のように見えて、木が残した記録でもあるのです。"],["ミズクラゲ","海の棚","ミズクラゲ","水族館でもよく見るミズクラゲ。透き通った傘の中央には、花びらのような模様が四つ見えます。これは胃ではなく、生殖腺です。透明だからこそ、体の内側の形まで見えるのです。"]];
+const catalog = {
+  space: {label:'宇宙', mark:'✶', books:[
+    ['木星のオーロラ','木星','木星にもオーロラがあります。地球と同じように極の近くが光りますが、木星では、火山活動が盛んな衛星イオから来た粒子も、その光に関わっています。'],
+    ['月の海','月の海','月の暗い模様は、昔から「海」と呼ばれてきました。水がたまっているのではなく、広く流れた溶岩が冷えて固まった平原です。'],
+    ['土星の環','土星の環','土星の環は一枚の板ではありません。大きさの異なる氷や岩の粒が、土星のまわりをそれぞれ回っています。太陽の光がその粒に反射して、地球からも輪に見えます。'],
+  ]},
+  life: {label:'いきもの',mark:'❦',books:[
+    ['シーラカンス','シーラカンス','長いあいだ化石で知られていたシーラカンス。生きた仲間が見つかったのは、一九三八年、南アフリカ沖のことでした。肉厚な付け根をもつひれが特徴です。'],
+    ['渡りをする蝶','オオカバマダラ','北アメリカのオオカバマダラは、寒い季節を越すために何千キロも移動することがあります。春の北上は何世代かにまたがる、一匹では終わらない旅です。'],
+    ['ミズクラゲ','ミズクラゲ','透き通った傘の中央には、花びらのような模様が四つ見えます。これは胃ではなく、生殖腺です。透明だからこそ体の内側まで見えるのです。'],
+  ]},
+  nature: {label:'地球・自然',mark:'❋',books:[
+    ['光る海','夜光虫','夜の波が青白く光ることがあります。光を生むものの一つが、夜光虫という小さな生き物です。波で揺れたときなどに光るため、暗い海で波の形が浮かぶことがあります。'],
+    ['琥珀','琥珀','昔の木から出た樹脂が、長い年月を経て固まったものです。なかに小さな虫や植物のかけらが残っていることがあります。透き通った石のようで、木が残した記録でもあります。'],
+    ['雪の結晶','雪','雪の結晶には、六角形や六方向に枝が伸びる姿が見られます。気温や空気中の水分で成長の仕方が変わるため、同じ雪でもさまざまな形が混ざっています。'],
+  ]},
+  history: {label:'歴史',mark:'♜',books:[
+    ['ロゼッタ・ストーン','ロゼッタ・ストーン','石に刻まれていたのは、内容が対応する三種類の文字です。その一つが研究者に読める古代ギリシャ語だったため、古代エジプトの文字の解読を進める手がかりになりました。'],
+    ['江戸の五街道','五街道','東海道や中山道など、江戸を起点とする五本の街道は、旅人や荷物を遠くへ運ぶ道でした。街道沿いの宿場には、泊まる場所や、人馬を継ぎ立てる仕組みがありました。'],
+    ['遣唐使の旅','遣唐使','日本から唐へ向かった使節には、僧や留学生も加わっていました。難しい航海の先で制度や学問を学び、書物や品々とともに新しい知識を持ち帰りました。'],
+  ]},
+  technology: {label:'科学・技術',mark:'⚙',books:[
+    ['時計を動かす水晶','水晶振動子','電気を加えると、水晶の薄片を一定の周期で振動させられます。水晶時計はその振動を電気回路で数え、秒の基準にしています。'],
+    ['光を送る繊維','光ファイバー','光ファイバーは、ガラスなどの細い線の中に光を通します。芯と外側で光の曲がり方が異なるため、曲がった線の中でも光を導けます。'],
+    ['顕微鏡のレンズ','顕微鏡','光学顕微鏡は、観察する物に近いレンズで拡大した像をつくり、目に近いレンズでもう一度大きく見せます。二段階のレンズで、肉眼では見にくい細部が見えます。'],
+  ]},
+  culture: {label:'文化',mark:'❖',books:[
+    ['浮世絵が刷り上がるまで','浮世絵','木版の浮世絵には、絵を描く人、版木を彫る人、紙に刷る人の仕事がありました。色の異なる版を順番に重ね、位置を揃えて一枚の絵に仕上げます。'],
+    ['影絵の舞台','影絵','幕の後ろで光を当て、人形の影を客席側に映します。人形の切り抜きや動きだけで、登場する人物の表情や物語の場面が伝わります。'],
+    ['和紙を漉く','和紙','水に分散させた植物の繊維を、すき網の上ですくって薄い層にします。乾くと繊維同士が重なり合い、薄くても破れにくい紙になります。'],
+  ]},
+};
+const allBooks=Object.entries(catalog).flatMap(([id,cat])=>cat.books.map(([title,wiki,text])=>[title,cat.label,wiki,text,id]));
+
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -8,6 +41,7 @@ const synth = window.speechSynthesis;
 const apiRoot = 'https://ja.wikipedia.org/w/api.php';
 const wikiRoot = 'https://ja.wikipedia.org/wiki/';
 const storageKey = 'worlds-at-rest.library-card.v1';
+const categoryKey = 'worlds-at-rest.library-category.v1';
 const jaNumber = new Intl.NumberFormat('ja-JP');
 const jaDate = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
 const jaPercent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 6 });
@@ -22,10 +56,20 @@ let pendingShelf = false, pictureCheck = null;
 let w, h, scale, scenery;
 let clock = 0, last = performance.now(), since = 0, chapter = 0, state = 'walk';
 let paused = false, audible = false, actx, worker, pending = new Map(), job = 0, token = 0;
-let source, speechAlive = false, engine = '', narrated = false, finishAt = 0, shown = 0;
+let source, speechAlive = false, engine = '', shown = 0;
 let randomBusy = false, randomRetryAt = 0;
-const shuffle = () => data.map((book) => [book, Math.random()]).sort((a,b) => a[1]-b[1]).map((item) => item[0]);
-let order = shuffle(), current = order[0];
+const shuffle = (id) => allBooks.filter((book)=>id==='all'||book[4]===id).map((book)=>[book,Math.random()]).sort((a,b)=>a[1]-b[1]).map(item=>item[0]);
+let category='all';
+try {
+  const saved=localStorage.getItem(categoryKey);
+  if(Object.hasOwn(catalog,saved))category=saved;
+} catch {}
+let order=shuffle(category), shelfIndex=0, current=order[0];
+const mobilePage=matchMedia('(max-width: 680px)');
+function placePhoto() {
+  $(mobilePage.matches?'mobile-photo':'left-photo').append($('book-photo'));
+}
+mobilePage.addEventListener('change',placePhoto);placePhoto();
 
 const rand = (j,k=0) => { const x = Math.sin(j*78.233+k*66.71+3.123)*43758.5453; return x-Math.floor(x); };
 const clamp = (x) => Math.max(0, Math.min(1,x));
@@ -146,7 +190,7 @@ function clearPhoto() {
   img.onload=img.onerror=null;
   img.removeAttribute('src');
   $('book-photo').hidden=true;
-  $('book-copy').classList.remove('has-photo');
+  page.classList.remove('has-photo');
 }
 async function showPhoto(wiki) {
   const request=new AbortController();
@@ -174,7 +218,7 @@ async function showPhoto(wiki) {
     img.onload=()=>{
       if(!alive())return;
       if(img.naturalWidth<64||img.naturalHeight<64){clearPhoto();return;}
-      $('book-photo').hidden=false;$('book-copy').classList.add('has-photo');
+      $('book-photo').hidden=false;page.classList.add('has-photo');
     };
     img.onerror=()=>{if(alive())clearPhoto();};
     img.src=photo.image;
@@ -227,9 +271,9 @@ async function updateStatistics() {
 }
 
 async function fillRandom() {
-  if (randomBusy || randomBuffer.length >= 3 || Date.now() < randomRetryAt) return;
+  if (category!=='all' || randomBusy || randomBuffer.length >= 3 || Date.now() < randomRetryAt) return;
   randomBusy = true;
-  const known = new Set([...history.keys(), ...data.map((book)=>titleKey(book[2])),
+  const known = new Set([...history.keys(), ...allBooks.map((book)=>titleKey(book[2])),
     ...randomBuffer.map((book)=>titleKey(book[2])), titleKey(current[2])]);
   try {
     const query = await wikiQuery({
@@ -386,11 +430,14 @@ function setState(s) {
   page.inert=s!=='read';
   if(s==='read' && openingByKeyboard) $('title').focus({preventScroll:true});
   if(s!=='read')return;
-  narrated=false;finishAt=0;shown++;
-  const [title,shelf,wiki,excerpt]=current;
+  shown++;
+  const [title,shelf,wiki,excerpt,theme]=current;
+  $('book-emblem').textContent=catalog[theme]?.mark||'◇';
+  page.dataset.theme=theme||'all';
+  $('closed-book').dataset.theme=theme||'all';
   $('title').textContent=title;
   $('shelf').textContent=String(shown).padStart(2,'0')+' ／ '+shelf;
-  $('excerpt').textContent=excerpt;
+  prepareReading(title,excerpt);
   $('source').href=wikiRoot+encodeURIComponent(wiki);
   $('book-copy').scrollTop=0;
   recordOpened(title,wiki);
@@ -401,19 +448,34 @@ function setState(s) {
 function stop() {
   token++;speechAlive=false;
   if(source){source.onended=null;try{source.stop()}catch{}source=null;}
-  synth?.cancel();
+  cancelSegment?.();cancelSegment=null;nativeUtterance=null;nativeStarted=false;
+  synth?.cancel();highlight(null);
 }
 function next(immediate=true) {
   stop();
   const old=current;chapter++;
-  if(chapter%order.length===0) {
-    order=shuffle();
-    if(order[0]===old)[order[0],order[1]]=[order[1],order[0]];
+  if(category==='all' && randomBuffer.length)current=randomBuffer.shift();
+  else {
+    shelfIndex++;
+    if(shelfIndex>=order.length){
+      order=shuffle(category);shelfIndex=0;
+      if(order[0]===old)[order[0],order[1]]=[order[1],order[0]];
+    }
+    current=order[shelfIndex];
   }
-  current=randomBuffer.shift() || order[chapter%order.length];
-  if(current===old) current=order.find((book)=>book!==old);
   setState(immediate?'read':'walk');
-  if(!immediate||!audible) describe(immediate?'本文を表示中 ／ 音声は「聴く」で開始' :'図書館の中で次の一冊を準備中');
+  if(!immediate||!audible)describe(immediate?'本文を表示中 ／ 音声は「聴く」で開始':'図書館の中で次の一冊を準備中');
+  void fillRandom();
+}
+function changeShelf(id) {
+  if(id===category || (id!=='all'&&!Object.hasOwn(catalog,id)))return;
+  stop();
+  category=id;shelfIndex=0;order=shuffle(category);
+  if(order[0]===current && order.length>1)[order[0],order[1]]=[order[1],order[0]];
+  current=order[0];chapter++;
+  try {localStorage.setItem(categoryKey,category);} catch {}
+  setState('read');
+  if(!audible)describe((catalog[id]?.label||'おまかせ')+'の本を表示中');
   void fillRandom();
 }
 function closeBook() {
@@ -422,31 +484,155 @@ function closeBook() {
 }
 
 function request(text){worker??=new Worker('./voice.mjs',{type:'module'});worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);clearTimeout(p.timer);e.data.error?p.reject(new Error(e.data.error)):p.resolve(e.data)};worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error('voice worker unavailable'))}pending.clear();worker.terminate();worker=null};return new Promise((resolve,reject)=>{const id=++job,timer=setTimeout(()=>{pending.delete(id);reject(new Error('voice timeout'));if(!pending.size){worker?.terminate();worker=null}},26000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,text})})}
-function endVoice(key){if(key!==token)return;speechAlive=false;finishAt=since+3.5;describe(engine==='chibi'?'chibi-tts（mio） ／ 朗読終了':engine==='browser'?'端末の日本語音声 ／ 朗読終了':'字幕で読書中')}
-async function speak(){if(!audible||unitPause()||state!=='read'||narrated)return;narrated=true;const key=++token,[title,,,text]=current,script=title+'。'+text;speechAlive=true;if(engine!=='browser'&&engine!=='none'){try{describe('chibi-tts（mio）を準備中');if(!actx)throw Error('Web Audio unavailable');const {audio,sampleRate}=await request(script);if(key!==token)return;if(!audio?.length||actx.state!=='running')throw Error('Audio unavailable');const b=actx.createBuffer(1,audio.length,sampleRate);b.copyToChannel(audio,0);source=actx.createBufferSource();source.buffer=b;const gain=actx.createGain();gain.gain.value=.82;source.connect(gain).connect(actx.destination);source.playbackRate.value=.94;source.onended=()=>{source=null;endVoice(key)};source.start();engine='chibi';describe('chibi-tts（mio） ／ 朗読中');return}catch{if(key!==token)return}}
-const voice=synth?.getVoices().find(v=>/^ja\b/i.test(v.lang));if(voice){engine='browser';const u=new SpeechSynthesisUtterance(script);u.lang='ja-JP';u.voice=voice;u.rate=.87;u.onend=()=>endVoice(key);u.onerror=()=>{if(key!==token)return;engine='none';endVoice(key);describe('端末の音声を開始できなかったため字幕のみ')};describe('端末の日本語音声 ／ chibi-tts接続不可');synth.speak(u)}else{engine='none';endVoice(key);finishAt=since+13;describe('音声が利用できないため字幕のみ')}}
+const waitAfterVoice=5;
+let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
+let nativeUtterance=null, nativeStarted=false, cancelSegment=null;
+function prepareReading(title,text) {
+  const target=$('excerpt');
+  const pieces=text.match(/[^。！？!?\n]+(?:[。！？!?]+[」』】）”’]*)?|[。！？!?\n]+/gu)||[text];
+  const fragments=pieces.join('')===text?pieces:[text];
+  target.replaceChildren();
+  speechCursor=0;
+  speechPlan=[{el:$('title'),text:title+'。'}];
+  for(const sentence of fragments){
+    const span=document.createElement('span');
+    span.className='sentence';span.textContent=sentence;
+    target.append(span);
+    if(/[\p{L}\p{N}]/u.test(sentence))speechPlan.push({el:span,text:sentence.trim()});
+  }
+  secondsLeft=Math.max(23,text.length/9+1);
+  hold=false;oldTimerText='';
+  $('hold-book').setAttribute('aria-pressed','false');
+  updateTimer();
+}
+function highlight(segment) {
+  activeSentence?.classList.remove('spoken-now');
+  activeSentence=segment?.el||null;
+  activeSentence?.classList.add('spoken-now');
+  if(segment && segment.el.id!=='title') {
+    const viewport=$('book-copy'), box=segment.el.getBoundingClientRect(), sc=viewport.getBoundingClientRect();
+    if(box.y<sc.y+2||box.bottom>sc.bottom-9)
+      viewport.scrollTop+=Math.max(box.y-sc.y-sc.height*.23,box.bottom-sc.bottom+9);
+  }
+}
+function updateTimer() {
+  const text=hold?'開いたまま ／ 自動で閉じません':unitPause()?'カウント停止中':
+    speechAlive?'朗読後 '+waitAfterVoice+' 秒で閉じます':Math.ceil(secondsLeft)+' 秒で閉じます';
+  if(oldTimerText!==text){$('book-timer').textContent=text;oldTimerText=text;}
+}
+function stillReading(key) { return key===token && state==='read' && audible; }
+async function playChibi(segment,key) {
+  if(!actx)throw Error('Web Audio unavailable');
+  const reply=await request(segment.text);
+  if(!stillReading(key)||unitPause())return false;
+  if(!reply.audio?.length||actx.state!=='running')throw Error('Audio unavailable');
+  const buffer=actx.createBuffer(1,reply.audio.length,reply.sampleRate);
+  buffer.copyToChannel(reply.audio,0);
+  return new Promise((resolve,reject)=>{
+    const clip=actx.createBufferSource();
+    const gain=actx.createGain();gain.gain.value=.82;
+    clip.buffer=buffer;clip.connect(gain).connect(actx.destination);clip.playbackRate.value=.94;
+    source=clip;
+    cancelSegment=()=>resolve(false);
+    clip.onended=()=>{
+      if(source===clip)source=null;
+      cancelSegment=null;highlight(null);resolve(stillReading(key));
+    };
+    try {
+      clip.start();
+      engine='chibi';highlight(segment);describe('chibi-tts（mio） ／ 朗読中');
+    }catch(error){source=null;cancelSegment=null;reject(error);}
+  });
+}
+function playNative(segment,key) {
+  const voice=synth?.getVoices().find(v=>/^ja\b/i.test(v.lang));
+  if(!voice||!stillReading(key)||unitPause())return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const u=new SpeechSynthesisUtterance(segment.text);
+    nativeUtterance=u;nativeStarted=false;
+    const finish=(ok)=>{
+      clearTimeout(startTimeout);clearTimeout(endTimeout);
+      u.onstart=u.onend=u.onerror=null;
+      if(nativeUtterance===u){nativeUtterance=null;nativeStarted=false;cancelSegment=null;}
+      highlight(null);resolve(ok && stillReading(key));
+    };
+    let endTimeout;
+    const startTimeout=setTimeout(()=>{finish(false);synth.cancel();},10000);
+    cancelSegment=()=>finish(false);
+    u.lang='ja-JP';u.voice=voice;u.rate=.87;
+    u.onstart=()=>{
+      if(!stillReading(key)){finish(false);return;}
+      clearTimeout(startTimeout);nativeStarted=true;highlight(segment);
+      // Browser engines occasionally fail to emit end. Do not expire speech while paused.
+      const watchdog=()=>{if(unitPause()){endTimeout=setTimeout(watchdog,10000);return;}finish(false);synth.cancel();};
+      endTimeout=setTimeout(watchdog,Math.max(20000,segment.text.length*330));
+      describe('端末の日本語音声 ／ 朗読中');
+    };
+    u.onend=()=>finish(true);
+    u.onerror=()=>finish(false);
+    try{synth.resume();synth.speak(u);}catch{finish(false);}
+  });
+}
+async function speak() {
+  if(!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
+  const key=++token;
+  speechAlive=true;
+  updateTimer();
+  while(speechCursor<speechPlan.length&&stillReading(key)&&!unitPause()){
+    const segment=speechPlan[speechCursor];
+    let completed=false;
+    if(engine!=='browser'&&engine!=='none'){
+      try {
+        describe('chibi-tts（mio）を準備中');
+        completed=await playChibi(segment,key);
+      } catch {
+        if(!stillReading(key))return;
+        engine='browser';
+      }
+    }
+    if(!stillReading(key))return;
+    if(!completed&&engine==='browser'&&!unitPause()) completed=await playNative(segment,key);
+    if(!stillReading(key))return;
+    if(!completed){
+      if(unitPause())break;
+      engine='none';
+      secondsLeft=Math.max(secondsLeft,15);
+      describe('音声が利用できないため本文のみ');
+      break;
+    }
+    speechCursor++;
+  }
+  if(!stillReading(key))return;
+  speechAlive=false;
+  if(speechCursor===speechPlan.length){
+    secondsLeft=waitAfterVoice;
+    describe('朗読終了');
+  }
+  updateTimer();
+}
 
 function syncPlayback() {
   if(unitPause()){
     if(source) void actx?.suspend().catch(()=>{});
-    else if(engine==='browser'&&speechAlive)synth?.pause();
-    else if(speechAlive){stop();narrated=false;}
+    else if(nativeUtterance&&nativeStarted)synth?.pause();
+    else if(speechAlive)stop();
   }else if(audible){
     void actx?.resume().catch(()=>{});
-    if(engine==='browser'&&speechAlive)synth?.resume();
+    if(nativeUtterance&&nativeStarted)synth?.resume();
     if(state==='read')void speak();
   }
+  if(state==='read') updateTimer();
 }
 $('listen').onclick=async()=>{
   audible=!audible;
   $('listen').textContent=audible?'消音':'聴く';
   $('listen').setAttribute('aria-pressed',String(audible));
-  if(!audible){stop();narrated=false;describe('消音中');return;}
+  if(!audible){stop();secondsLeft=Math.max(secondsLeft,10);if(state==='read')updateTimer();describe('消音中');return;}
   if(engine==='none'||engine==='browser')engine='';
   try{actx??=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();}catch{}
   if(!audible)return;
   synth?.getVoices();describe('音声をオン ／ 次の朗読から');
-  if(state==='read'&&!unitPause())void speak();
+  if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
 };
 $('pause').onclick=()=>{
   paused=!paused;$('pause').textContent=paused?'再開':'一時停止';
@@ -454,11 +640,14 @@ $('pause').onclick=()=>{
   syncPlayback();
 };
 $('next').onclick=()=>next();
+$('category').value=category;
+$('category').onchange=event=>changeShelf(event.target.value);
 $('closed-book').onclick=()=>{
   if(state==='close'){next();$('title').focus({preventScroll:true});}
   else if(state==='walk')setState('read');
 };
 $('close').onclick=closeBook;
+$('hold-book').onclick=()=>{hold=!hold;$('hold-book').setAttribute('aria-pressed',String(hold));updateTimer();};
 $('full').onclick=()=>{
   if(document.fullscreenElement)void document.exitFullscreen();
   else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>describe('このブラウザでは全画面表示を開始できません'));
@@ -475,7 +664,7 @@ document.addEventListener('keydown',(event)=>{
   if(event.key==='Escape'&&!card.open&&!event.defaultPrevented&&state==='read')closeBook();
 });
 $('book-copy').addEventListener('scroll',()=>{
-  if(state==='read')finishAt=Math.max(finishAt,since+8);
+  if(state==='read'&&!speechAlive){secondsLeft=Math.max(secondsLeft,8);updateTimer();}
 },{passive:true});
 
 updateCard();
@@ -487,9 +676,10 @@ function frame(now){
   if(!unitPause()&&!document.hidden){
     clock+=dt;since+=dt;
     if(state==='walk'&&since>=(chapter===0?7:5))setState('read');
-    else if(state==='read'&&(speechAlive?since>95:since>=Math.max(16,finishAt||Math.max(23,current[3].length/9+1))))closeBook();
+    else if(state==='read'&&!hold&&!speechAlive){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}
     else if(state==='close'&&since>=2.5)next(false);
   }
+  if(state==='read')updateTimer();
   drawRoom(clock);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
