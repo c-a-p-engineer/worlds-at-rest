@@ -123,15 +123,40 @@ body[data-phase="read"] #closed-book{visibility:hidden}
   .copy.has-photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(124px,34%);gap:19px;align-content:start}
   #book-photo{margin:1px 4px 0 0}
 }
-#collection-shelf{position:fixed;right:3.4%;top:26%;width:clamp(90px,10vw,146px);height:62px;padding:0 6px;color:#ffe2b3;filter:drop-shadow(0 5px 6px #241b22a5)}
-#collection-books{height:44px;display:flex;align-items:flex-end;justify-content:flex-start;overflow:hidden;padding:0 4px;background:linear-gradient(180deg,transparent,#442b3997 76%,#321e2d)}
-#collection-count{margin:0;min-height:14px;background:linear-gradient(180deg,#a87456 0 2px,#5c3c35 3px,#47323c);line-height:14px;text-align:center;font-size:9px;font-weight:700}
-.shelf-book{display:block;flex:0 0 calc((100% - 8px)/10);min-width:7px;max-width:15px;height:var(--book-h);background:linear-gradient(90deg,#21162277 4%,transparent 20%,#ffedba42 45%,transparent 52%),var(--book-c);border:1px solid #c9a47768;border-radius:2px 2px 1px 1px;box-shadow:1px 1px 1px #2e182499}
-.shelf-book::before{content:"";display:block;height:1px;background:#eed8a1a3;margin:6px 1px 0}
+/* Recessed timber cabinet, sized as part of the right-hand bookcase. */
+#collection-shelf{position:fixed;right:4.1%;top:18%;width:clamp(174px,19.5vw,292px);height:min(45dvh,408px);min-height:200px;padding:9px clamp(8px,1vw,15px) 12px;border:2px solid #ad7853;border-radius:6px 6px 4px 4px;color:#f5dabb;background:repeating-linear-gradient(3deg,transparent 0 9px,#b6764235 9px 11px,transparent 11px 22px),linear-gradient(90deg,#784936,#93634b 8%,#744b38 79%,#5d382d);box-shadow:inset 0 2px #cc9a6a9c,inset -4px 0 #40271f65,0 0 0 3px #382731,7px 8px 13px #291b2775;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px}
+.cabinet-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;border-radius:3px;padding:3px 6px;background:#512f2d99;box-shadow:inset 0 1px #bd8c5b68;font:700 clamp(11px,1.1vw,16px)/1.25 Georgia,'Yu Mincho',serif;letter-spacing:.05em}
+#collection-count{white-space:nowrap;color:#f8d6a3;font:600 11px Georgia,'Yu Mincho',serif;font-variant-numeric:tabular-nums}
+#collection-books{position:relative;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));overflow:hidden;border:1px solid #4c2c28;border-radius:2px;background:#38272d;box-shadow:inset 0 3px #291d24;min-height:0;padding:0 0 1px}
+.shelf-row{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px 5px 9px;min-height:0;background:linear-gradient(180deg,#2d222a,#433034 77%,#51362f 94%,#35262b)}
+.shelf-row::after{content:"";position:absolute;bottom:0;left:0;right:0;height:7px;background:linear-gradient(180deg,#b48156 0 1px,#704933 1px 3px,#98654b 3px 5px,#4c302b 5px);box-shadow:0 2px 2px #1d1520bb}
+.shelf-slot{position:relative;display:flex;justify-content:center;align-items:flex-end;min-width:0;min-height:0;border-inline-end:1px solid #a47e5633;background:linear-gradient(90deg,#21162315,transparent 18% 82%,#281c2045);padding:0 2px}
+.shelf-slot:last-child{border-inline-end:0}
+.shelf-slot::after{content:"";position:absolute;width:54%;height:1px;bottom:3px;left:23%;background:#b2856165;border-radius:2px}
+.shelf-slot.filled::after{display:none}
+.shelf-book{display:block;position:relative;z-index:1;width:var(--spine-w);max-width:90%;height:var(--spine-h);background:linear-gradient(90deg,#2a19287a 3%,transparent 23%,#f6d39b40 32%,transparent 40% 80%,#2b1a326d 97%),var(--book-c);border:1px solid #cfaa756b;border-radius:3px 2px 1px 1px;box-shadow:1px 1px 3px #24141db5}
+.shelf-book::before,.shelf-book::after{content:"";display:block;width:70%;height:1px;background:#efcc99a3;margin:23% auto 0;box-shadow:0 2px #2a172339}
+.shelf-book::after{margin:9% auto 0;width:43%}
+.shelf-book.landing{opacity:0}
+#cabinet-nav{display:flex;align-items:center;justify-content:center;gap:8px;color:#fcdfb6;font-size:10px}
+#cabinet-nav[hidden]{display:none}
+#cabinet-nav button{border:1px solid #c4996ca2;border-radius:3px;min-width:27px;min-height:26px;background:#56362f;color:#fff2d0;font-size:17px;line-height:1}
+#cabinet-nav button:disabled{opacity:.4;cursor:default}
+#cabinet-nav button:focus-visible{outline:2px solid #ffe3a8;outline-offset:2px}
 .shelving-book{position:fixed;z-index:4;width:43px;height:58px;border:1px solid #e5bb83;border-radius:3px 5px 5px 3px;background:linear-gradient(90deg,#3c2d3a73 5px,transparent 7px),var(--book-c);box-shadow:3px 2px 0 #ccb087,0 7px 14px #291525aa;pointer-events:none}
 .shelving-book::after{content:"◇";display:block;text-align:center;color:#f5dcaf;margin-top:13px}
 @media(max-width:680px){
-  #collection-shelf{top:16.5%;right:5%}
+  #collection-shelf{right:4%;top:18.5%;width:clamp(114px,36vw,177px);height:clamp(149px,23dvh,210px);min-height:0;padding:5px 5px 7px;gap:4px}
+  .cabinet-heading{font-size:10px;padding:3px 4px}.cabinet-heading #collection-count{font-size:9px}
+  .shelf-row{padding:3px 3px 6px}.shelf-row::after{height:5px}
+  .shelf-slot{padding:0 1px}.shelf-slot::after{bottom:2px}
+  #cabinet-nav button{min-width:28px;min-height:24px}
+}
+@media(max-height:520px){
+  #collection-shelf{top:16%;height:min(44dvh,182px);min-height:125px}
+}
+
+@media(max-width:680px){
   #page{top:49%;width:calc(100vw - 24px)}
   .spread{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:min(61dvh,510px);min-height:0}
   #close{right:15px;top:12px}
@@ -147,7 +172,6 @@ body[data-phase="read"] #closed-book{visibility:hidden}
   .spread{height:min(54dvh,425px)}
 }
 @media(max-height:520px){
-  #collection-shelf{top:15%;right:3%}
   #page{top:47%}
   .spread{height:min(67dvh,270px)}
 }

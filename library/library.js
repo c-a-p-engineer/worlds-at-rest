@@ -225,39 +225,79 @@ async function showPhoto(wiki) {
   } catch { /* A missing or unverifiable image leaves the book text-only. */ }
 }
 
-const bindingColors=['#975b54','#667f73','#988352','#926a78','#567588','#9a6950','#715b84'];
+const bindingColors=['#ae635b','#789785','#b2975e','#a1778c','#628da3','#a77355','#8874a6','#7b9164','#a4876c','#9a5056'];
+const cabinetColumns=6, cabinetRows=3, cabinetCapacity=cabinetColumns*cabinetRows;
+let cabinetPage=Math.max(0,Math.ceil(history.size/cabinetCapacity)-1);
+const landingBooks=new Set();
+function binding(wiki, index) {
+  // Stable decoration derived from this article, not re-randomized on each redraw.
+  let sum=97+(index%23)*41;
+  for(const chr of wiki)sum=(sum*31+chr.codePointAt(0))%100003;
+  return {color:bindingColors[sum%bindingColors.length], height:(61+(sum%33))+'%',width:(55+(Math.floor(sum/17)%39))+'%'};
+}
 function displayCollection() {
-  const n=history.size-(pendingShelf?1:0);
-  const ledge=$('collection-books');
-  ledge.replaceChildren();
-  for(let i=Math.max(0,n-10);i<n;i++){
-    const item=document.createElement('span');item.className='shelf-book';
-    item.style.setProperty('--book-c',bindingColors[i%bindingColors.length]);
-    item.style.setProperty('--book-h',(24+(i*7+3)%19)+'px');ledge.append(item);
+  const total=history.size-(pendingShelf?1:0);
+  const pageCount=Math.max(1,Math.ceil(total/cabinetCapacity));
+  cabinetPage=Math.min(Math.max(0,cabinetPage),pageCount-1);
+  const offset=cabinetPage*cabinetCapacity, entries=[...history.values()].slice(offset,offset+cabinetCapacity);
+  const ledge=$('collection-books'), rows=document.createDocumentFragment();
+  for(let r=0;r<cabinetRows;r++){
+    const row=document.createElement('div');row.className='shelf-row';
+    for(let c=0;c<cabinetColumns;c++){
+      const i=r*cabinetColumns+c, index=offset+i, slot=document.createElement('div');
+      slot.className='shelf-slot';slot.dataset.index=String(index);
+      const record=index<total?entries[i]:null;
+      if(record){
+        const spine=document.createElement('span'), {color,height,width}=binding(record.wiki,index);
+        spine.className='shelf-book'+(landingBooks.has(index)?' landing':'');slot.classList.add('filled');
+        spine.style.setProperty('--book-c',color);
+        spine.style.setProperty('--spine-h',height);
+        spine.style.setProperty('--spine-w',width);
+        slot.append(spine);
+      }
+      row.append(slot);
+    }
+    rows.append(row);
   }
-  $('collection-count').textContent='開いた本 '+jaNumber.format(n)+'冊';
-  ledge.dataset.count=String(n);
+  ledge.replaceChildren(rows);
+  $('collection-count').textContent=jaNumber.format(total)+'冊';
+  ledge.dataset.count=String(total);
+  $('cabinet-nav').hidden=pageCount<=1;
+  $('cabinet-page').textContent=(cabinetPage+1)+' / '+pageCount;
+  $('cabinet-prev').disabled=cabinetPage===0;
+  $('cabinet-next').disabled=cabinetPage===pageCount-1;
 }
 function shelveCurrent() {
   if(!pendingShelf)return;
   pendingShelf=false;
+  const index=history.size-1, record=[...history.values()].at(-1);
+  cabinetPage=Math.floor(index/cabinetCapacity);
+  const canAnimate=!motion&&typeof page.animate==='function';
+  if(canAnimate)landingBooks.add(index);
   displayCollection();
-  if(motion||typeof page.animate!=='function')return;
-  const slot=$('collection-books').lastElementChild?.getBoundingClientRect();
-  if(!slot)return;
+  if(!canAnimate)return;
+  const selector='[data-index="'+index+'"] .shelf-book';
+  const settle=()=>{
+    landingBooks.delete(index);
+    $('collection-books').querySelector(selector)?.classList.remove('landing');
+  };
+  const slot=$('collection-books').querySelector(selector)?.getBoundingClientRect();
+  if(!slot){settle();return;}
   const box=page.getBoundingClientRect(), book=document.createElement('span');
   book.className='shelving-book';book.setAttribute('aria-hidden','true');
-  book.style.setProperty('--book-c',bindingColors[(history.size-1)%bindingColors.length]);
-  const x=box.x+box.width*.58-21,y=box.y+box.height*.55-29;
-  const dx=(slot.x+slot.width/2-21)-x, dy=(slot.y+slot.height/2-29)-y;
+  book.style.setProperty('--book-c',binding(record.wiki,index).color);
+  const x=box.x+box.width*.70-21.5, y=box.y+box.height*.55-29;
+  const dx=(slot.x+slot.width/2-21.5)-x, dy=(slot.y+slot.height/2-29)-y;
   book.style.left=x+'px';book.style.top=y+'px';
   document.body.append(book);
   const animation=book.animate([
-    {transform:'translate(0,0) rotate(-13deg) scale(1.22)',opacity:0},
-    {transform:'translate('+dx*.30+'px,'+(dy*.35-22)+'px) rotate(-17deg) scale(1)',opacity:1,offset:.28},
-    {transform:'translate('+dx+'px,'+dy+'px) rotate(0) scale(.24,.68)',opacity:0},
-  ],{duration:660,easing:'cubic-bezier(.18,.7,.24,1)'});
-  animation.finished.then(()=>book.remove(),()=>book.remove());
+    {transform:'translate(0,0) rotate(-24deg) scale(1.18)',opacity:0},
+    {transform:'translate('+dx*.34+'px,'+(dy*.4-25)+'px) rotate(-16deg) scale(.94)',opacity:1,offset:.25},
+    {transform:'translate('+dx*.92+'px,'+(dy-5)+'px) rotate(1deg) scale('+Math.max(slot.width/41,.16)+','+Math.max(slot.height/57,.26)+')',opacity:1,offset:.88},
+    {transform:'translate('+dx+'px,'+dy+'px) rotate(0) scale('+slot.width/43+','+slot.height/58+')',opacity:.88},
+  ],{duration:820,easing:'cubic-bezier(.26,.68,.28,1)'});
+  const finish=()=>{settle();book.remove();};
+  animation.finished.then(finish,finish);
 }
 
 async function updateStatistics() {
@@ -333,7 +373,8 @@ function makeScenery() {
   const scene=document.createElement('canvas');scene.width=canvas.width;scene.height=canvas.height;
   const c=scene.getContext('2d');
   c.setTransform(scale,0,0,scale,0,0);
-  const a=Math.min(w,h), x=w*.5, ceiling=h*.16, floor=h*.70, inner=Math.min(w*.26,a*.31);
+  const compact=w<=680;
+  const a=Math.min(w,h), x=w*(compact?.385:.5), ceiling=h*.16, floor=h*.70, inner=Math.min(w*(compact?.23:.26),a*.31);
   c.fillStyle=drawGradient(c,0,0,w,h,['#362732','#6c4946','#332632']);c.fillRect(0,0,w,h);
   poly(c,'#33252f',[0,0],[w,0],[x+inner,ceiling],[x-inner,ceiling]);
   poly(c,drawGradient(c,0,floor,0,h,['#5e4037','#39272c']),[0,h],[x-inner,floor],[x+inner,floor],[w,h]);
@@ -346,7 +387,7 @@ function makeScenery() {
     const row=floor+(i*i/49)*(h-floor);
     c.beginPath();c.moveTo(0,row);c.lineTo(w,row);c.stroke();
   }
-  const rw=Math.min(w*.39,a*.45), ry=h*.245, rh=h*.40, rx=x-rw/2;
+  const rw=Math.min(w*(compact?.34:.39),a*.45), ry=h*.245, rh=h*.40, rx=x-rw/2;
   let radius=Math.min(rw*.49,rh*.43);
   c.beginPath();c.roundRect(rx-7,ry-7,rw+14,rh+14,[radius+6,radius+6,4,4]);c.fillStyle='#342631';c.fill();
   c.save();c.beginPath();c.roundRect(rx,ry,rw,rh,[radius,radius,2,2]);c.clip();
@@ -385,7 +426,16 @@ function makeScenery() {
   c.strokeStyle='#ba8e69';c.lineWidth=1;c.beginPath();
   c.roundRect(rx-5,ry-5,rw+10,rh+10,[radius+4,radius+4,3,3]);c.stroke();
 
+  const fitting=$('collection-shelf').getBoundingClientRect();
   for(const side of [-1,1]) {
+    c.save();
+    if(side===1){
+      // Cut an actual bay out of the public bookcase. This region is not laid over book spines.
+      c.beginPath();
+      c.rect(0,0,w,h);
+      c.rect(fitting.left-2,fitting.top-2,fitting.width+4,fitting.height+4);
+      c.clip('evenodd');
+    }
     const depth=Math.max(w*.27,a*.23);
     c.save();c.translate(x+side*(inner+.023*a),ceiling);c.scale(side,1);
     const overallHeight=h*.65;
@@ -405,7 +455,7 @@ function makeScenery() {
     }
     poly(c,'#553a37',[0,0],[6,-2],[6,overallHeight*.735],[0,overallHeight*.73]);
     poly(c,'#ab7959',[0,0],[2,0],[2,overallHeight*.729],[0,overallHeight*.73]);
-    c.restore();
+    c.restore();c.restore();
     const lx=x+side*Math.min(w*.19,inner*.86), ly=h*.56;
     glow(c,lx,ly,a*.19,'#fbc78346');
     c.strokeStyle='#6d4d42';c.lineWidth=2;c.beginPath();c.moveTo(lx,ly-a*.092);c.lineTo(lx,ly+a*.026);c.stroke();
@@ -671,6 +721,8 @@ $('full').onclick=()=>{
   else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>describe('このブラウザでは全画面表示を開始できません'));
   else describe('このブラウザでは全画面表示を利用できません');
 };
+$('cabinet-prev').onclick=()=>{cabinetPage--;displayCollection();};
+$('cabinet-next').onclick=()=>{cabinetPage++;displayCollection();};
 $('card-button').onclick=()=>{
   if(card.open)return;
   updateCard(true);

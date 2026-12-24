@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
   <title>街の図書館 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=5">
+  <link rel="stylesheet" href="./library.css?v=6">
 </head>
 <body data-phase="walk">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
@@ -18,9 +18,14 @@
       <span class="closed-board"><span class="closed-ornament">◇</span><span class="closed-title">街の図書館</span></span>
     </span>
   </button>
-  <aside id="collection-shelf" aria-label="開いた本の小さな本棚">
+  <aside id="collection-shelf" aria-labelledby="collection-label">
+    <div class="cabinet-heading"><span id="collection-label">自分の本棚</span><span id="collection-count">0冊</span></div>
     <div id="collection-books" aria-hidden="true"></div>
-    <p id="collection-count">開いた本 0冊</p>
+    <div id="cabinet-nav" hidden>
+      <button id="cabinet-prev" type="button" aria-label="前の本棚">‹</button>
+      <span id="cabinet-page"></span>
+      <button id="cabinet-next" type="button" aria-label="次の本棚">›</button>
+    </div>
   </aside>
   <article id="page" aria-labelledby="title" inert>
     <div class="spread">
@@ -92,6 +97,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=5"></script>
+  <script type="module" src="./library.js?v=6"></script>
 </body>
 </html>
