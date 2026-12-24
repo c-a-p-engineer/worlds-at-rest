@@ -2,32 +2,42 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
-  <title>空に浮かぶ図書館 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=2">
+  <title>街の図書館 | Worlds at Rest</title>
+  <link rel="stylesheet" href="./library.css?v=3">
 </head>
 <body data-phase="walk">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
   <header class="site-head">
     <div class="eyebrow">WORLDS AT REST ／ 静かな世界</div>
-    <h1>空に浮かぶ図書館</h1>
-    <p>書架をめぐり、気になる本を一冊。</p>
+    <h1>街の図書館</h1>
+    <p>街の音から離れて、気になる本を一冊。</p>
   </header>
   <button id="closed-book" type="button"><span aria-hidden="true">◇</span>本を開く</button>
+  <aside id="collection-shelf" aria-label="開いた本の小さな本棚">
+    <div id="collection-books" aria-hidden="true"></div>
+    <p id="collection-count">開いた本 0冊</p>
+  </aside>
   <article id="page" aria-labelledby="title" inert>
     <div class="spread">
+      <button id="close" class="book-close" type="button"><span aria-hidden="true">×</span> 閉じる</button>
       <section class="leaf left-leaf">
-        <span class="book-mark" aria-hidden="true">空</span>
+        <span class="book-mark" aria-hidden="true">本</span>
         <div class="folio-label" id="shelf"></div>
         <h2 id="title" tabindex="-1"></h2>
         <span class="rule" aria-hidden="true"></span>
         <span class="folio-number" aria-hidden="true">I</span>
       </section>
       <section class="leaf right-leaf" aria-label="本文">
-        <button id="close" class="book-close" type="button"><span aria-hidden="true">×</span> 閉じる</button>
         <div class="copy" id="book-copy" tabindex="0" aria-label="この本の本文（スクロールできます）">
-          <p id="excerpt"></p>
-          <div class="attribution"><a id="source" target="_blank" rel="noopener noreferrer">ウィキペディア本文へ ↗</a>
+          <div class="reading-text">
+            <p id="excerpt"></p>
+            <div class="attribution"><a id="source" target="_blank" rel="noopener noreferrer">ウィキペディア本文へ ↗</a>
           <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0 ↗</a></div>
+          </div>
+          <figure id="book-photo" hidden>
+            <img id="photo-image" alt="" referrerpolicy="no-referrer">
+            <figcaption><a id="photo-file" target="_blank" rel="noopener noreferrer">画像の出典 ↗</a><span id="photo-artist"></span><a id="photo-license" target="_blank" rel="noopener noreferrer"></a></figcaption>
+          </figure>
         </div>
         <span class="folio-number" aria-hidden="true">II</span>
       </section>
@@ -45,7 +55,7 @@
   </footer>
   <dialog id="reading-card" aria-labelledby="card-title">
     <div class="card-sheet">
-      <div class="card-top"><div><div class="folio-label">空に浮かぶ図書館 ／ 閲覧記録</div><h2 id="card-title">読書カード</h2></div><form method="dialog"><button class="book-close card-close" type="submit"><span aria-hidden="true">×</span> 閉じる</button></form></div>
+      <div class="card-top"><div><div class="folio-label">街の図書館 ／ 閲覧記録</div><h2 id="card-title">読書カード</h2></div><form method="dialog"><button class="book-close card-close" type="submit"><span aria-hidden="true">×</span> 閉じる</button></form></div>
       <div class="card-score">
         <span id="card-percent">割合を取得中</span>
         <p id="card-count"></p>
@@ -58,6 +68,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=2"></script>
+  <script type="module" src="./library.js?v=3"></script>
 </body>
 </html>

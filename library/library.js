@@ -17,6 +17,7 @@ const randomBuffer = [];
 let stats = { total: null, loading: true };
 let storageAvailable = true;
 let history = loadHistory();
+let pendingShelf = false, pictureCheck = null;
 
 let w, h, scale, scenery;
 let clock = 0, last = performance.now(), since = 0, chapter = 0, state = 'walk';
@@ -49,12 +50,14 @@ function loadHistory() {
 
 function recordOpened(title, wiki) {
   const key = titleKey(wiki);
+  pendingShelf = !history.has(key);
   history.set(key, { title, wiki, time: Date.now() });
   if (storageAvailable) {
     try { localStorage.setItem(storageKey, JSON.stringify([...history.values()])); }
     catch { storageAvailable = false; }
   }
   updateCard();
+  displayCollection();
 }
 
 function updateCard(renderRows = card.open) {
@@ -83,17 +86,134 @@ function updateCard(renderRows = card.open) {
   }
 }
 
-async function wikiQuery(params) {
+async function wikiQuery(params, endpoint=apiRoot, signal) {
   const query = new URLSearchParams({action:'query', format:'json', formatversion:'2', origin:'*', ...params});
   const timer = new AbortController();
   const timeout = setTimeout(() => timer.abort(), 7500);
+  const abort=()=>timer.abort();
+  signal?.addEventListener('abort',abort,{once:true});
+  if(signal?.aborted) abort();
   try {
-    const response = await fetch(apiRoot+'?'+query, {signal:timer.signal, credentials:'omit', referrerPolicy:'no-referrer'});
+    const response = await fetch(endpoint+'?'+query, {signal:timer.signal, credentials:'omit', referrerPolicy:'no-referrer'});
     if (!response.ok) throw Error('Wiki '+response.status);
     const json = await response.json();
     if (json.error || !json.query) throw Error('Wiki response unavailable');
     return json.query;
-  } finally { clearTimeout(timeout); }
+  } finally { clearTimeout(timeout);signal?.removeEventListener('abort',abort); }
+}
+
+function httpsURL(raw,host,prefix) {
+  if(typeof raw!=='string')return null;
+  try {
+    const url=new URL(raw.startsWith('//')?'https:'+raw:raw);
+    return url.protocol==='https:' && url.host===host && !url.username && !url.password && url.pathname.startsWith(prefix) ? url.href : null;
+  } catch { return null; }
+}
+function commonsThumbnail(raw) {
+  if(typeof raw!=='string')return null;
+  for(const host of ['upload.wikimedia.org','thumb.wikimedia.org']){
+    const safe=httpsURL(raw,host,'/wikipedia/commons/thumb/');
+    if(!safe)continue;
+    const url=new URL(safe);url.search='';url.hash='';
+    return url.href;
+  }
+  return null;
+}
+function textMetadata(html) {
+  if(typeof html!=='string') return '';
+  const inert=document.createElement('template');
+  inert.innerHTML=html.slice(0,12000);
+  return (inert.content.textContent||'').replace(/\s+/g,' ').trim();
+}
+function selectedImage(info) {
+  const md=info?.extmetadata, artist=textMetadata(md?.Attribution?.value||md?.Artist?.value);
+  const label=textMetadata(md?.LicenseShortName?.value);
+  const domain=/^public domain$/i.test(label) || /^cc0(?: 1\.0)?$/i.test(label);
+  const cc=/^cc by(?:-sa)? [1-4]\.[05](?: [\w -]+)?$/i.test(label);
+  if(!(domain||cc)||(!artist&&!domain)||!/^image\/(jpeg|png|webp)$/.test(info?.mime||''))return null;
+  const requirement=textMetadata(md?.AttributionRequired?.value);
+  if(requirement.toLowerCase()==='true'&&!artist)return null;
+  const file=httpsURL(info.descriptionurl,'commons.wikimedia.org','/wiki/File:');
+  const image=commonsThumbnail(info.thumburl);
+  const directLicense=httpsURL(md?.LicenseUrl?.value,'creativecommons.org',cc?'/licenses/':'/publicdomain/');
+  if(!file||!image||(cc&&!directLicense))return null;
+  return {file,image,artist,label,license:directLicense||file};
+}
+function clearPhoto() {
+  pictureCheck?.abort();
+  pictureCheck=null;
+  const img=$('photo-image');
+  img.onload=img.onerror=null;
+  img.removeAttribute('src');
+  $('book-photo').hidden=true;
+  $('book-copy').classList.remove('has-photo');
+}
+async function showPhoto(wiki) {
+  const request=new AbortController();
+  pictureCheck=request;
+  const alive=()=>pictureCheck===request&&!request.signal.aborted&&state==='read'&&current[2]===wiki;
+  try {
+    const pages=await wikiQuery({titles:wiki,redirects:'1',prop:'pageimages',piprop:'name|thumbnail',pithumbsize:'480',pilicense:'free'},apiRoot,request.signal);
+    if(!alive())return;
+    const representative=pages.pages?.[0];
+    const name=representative?.pageimage;
+    if(typeof name!=='string'||name.includes('|')||!commonsThumbnail(representative?.thumbnail?.source))return;
+    const commons=await wikiQuery({
+      titles:'File:'+name, redirects:'1', prop:'imageinfo', iiurlwidth:'480', iiprop:'url|mime|extmetadata',
+      iiextmetadatafilter:'Artist|Attribution|AttributionRequired|LicenseShortName|LicenseUrl',
+    },'https://commons.wikimedia.org/w/api.php',request.signal);
+    if(!alive())return;
+    const photo=selectedImage(commons.pages?.[0]?.imageinfo?.[0]);
+    if(!photo)return;
+    const img=$('photo-image');
+    img.alt=current[0]+'の記事画像';
+    $('photo-file').href=photo.file;
+    $('photo-license').href=photo.license;
+    $('photo-license').textContent=photo.label+' ↗';
+    $('photo-artist').textContent=photo.artist?'作者：'+photo.artist:'';
+    img.onload=()=>{
+      if(!alive())return;
+      if(img.naturalWidth<64||img.naturalHeight<64){clearPhoto();return;}
+      $('book-photo').hidden=false;$('book-copy').classList.add('has-photo');
+    };
+    img.onerror=()=>{if(alive())clearPhoto();};
+    img.src=photo.image;
+  } catch { /* A missing or unverifiable image leaves the book text-only. */ }
+}
+
+const bindingColors=['#975b54','#667f73','#988352','#926a78','#567588','#9a6950','#715b84'];
+function displayCollection() {
+  const n=history.size-(pendingShelf?1:0);
+  const ledge=$('collection-books');
+  ledge.replaceChildren();
+  for(let i=Math.max(0,n-10);i<n;i++){
+    const item=document.createElement('span');item.className='shelf-book';
+    item.style.setProperty('--book-c',bindingColors[i%bindingColors.length]);
+    item.style.setProperty('--book-h',(24+(i*7+3)%19)+'px');ledge.append(item);
+  }
+  $('collection-count').textContent='開いた本 '+jaNumber.format(n)+'冊';
+  ledge.dataset.count=String(n);
+}
+function shelveCurrent() {
+  if(!pendingShelf)return;
+  pendingShelf=false;
+  displayCollection();
+  if(motion||typeof page.animate!=='function')return;
+  const slot=$('collection-books').lastElementChild?.getBoundingClientRect();
+  if(!slot)return;
+  const box=page.getBoundingClientRect(), book=document.createElement('span');
+  book.className='shelving-book';book.setAttribute('aria-hidden','true');
+  book.style.setProperty('--book-c',bindingColors[(history.size-1)%bindingColors.length]);
+  const x=box.x+box.width*.58-21,y=box.y+box.height*.55-29;
+  const dx=(slot.x+slot.width/2-21)-x, dy=(slot.y+slot.height/2-29)-y;
+  book.style.left=x+'px';book.style.top=y+'px';
+  document.body.append(book);
+  const animation=book.animate([
+    {transform:'translate(0,0) rotate(-13deg) scale(1.22)',opacity:0},
+    {transform:'translate('+dx*.30+'px,'+(dy*.35-22)+'px) rotate(-17deg) scale(1)',opacity:1,offset:.28},
+    {transform:'translate('+dx+'px,'+dy+'px) rotate(0) scale(.24,.68)',opacity:0},
+  ],{duration:660,easing:'cubic-bezier(.18,.7,.24,1)'});
+  animation.finished.then(()=>book.remove(),()=>book.remove());
 }
 
 async function updateStatistics() {
@@ -175,6 +295,29 @@ function makeScenery() {
     c.save();c.translate(rx+rw*rand(j,20),ry+rh*(.58+rand(j,3)*.5));c.scale(1,.27);
     glow(c,0,0,rw*(.12+rand(j,11)*.46),'#ffe1c08a');c.restore();
   }
+  // Rooftops, chimneys and treetops lie beneath the horizon. No exterior cut.
+  const ground=ry+rh*.89;
+  for(let depth=0;depth<2;depth++){
+    c.fillStyle=depth===0?'#a5898c':'#80676a';
+    for(let j=0;j<11;j++){
+      const bx=rx-rw*.06+j*rw*.105, bw=rw*(.08+rand(j,11+depth)*.09);
+      const by=ground-rh*(.18+(depth===0?.07:0)+rand(j,14+depth)*.10)+(depth===0?0:rh*.05);
+      const roof=rh*(.055+rand(j,9)*.05);
+      poly(c,depth===0?'#a5898c':'#786469',[bx,by],[bx+bw*.46,by-roof],[bx+bw,by],[bx+bw,ground+rh*.17],[bx,ground+rh*.17]);
+      if(depth===1){
+        c.fillStyle='#69535d';c.fillRect(bx+bw*.68,by-roof*.87,bw*.11,roof);
+        c.fillStyle='#edbb83a0';c.fillRect(bx+bw*.30,by+rh*.045,bw*.12,rh*.021);
+      }
+    }
+  }
+  for(let j=0;j<12;j++){
+    const tx=rx+j*rw*.102,ty=ground+rh*(.09+rand(j,13)*.07), rad=rw*(.037+rand(j,11)*.05);
+    c.fillStyle='#695761';c.fillRect(tx-1,ty-rad*1.7,2,rad*1.7);
+    for(let k=0;k<3;k++){
+      c.fillStyle=['#65736a','#788073','#837e6d'][k];c.beginPath();
+      c.ellipse(tx+(k-1)*rad*.43,ty-rad*(1.26+rand(j,k)*.46),rad*.63,rad*.83,0,0,Math.PI*2);c.fill();
+    }
+  }
   c.fillStyle='#665058';c.fillRect(x-2,ry,4,rh);c.fillRect(rx,ry+rh*.58,rw,4);
   c.restore();
   c.strokeStyle='#ba8e69';c.lineWidth=1;c.beginPath();
@@ -235,6 +378,8 @@ addEventListener('resize',size);size();
 const unitPause=()=>paused||card.open;
 function setState(s) {
   const wasReading=state==='read', openingByKeyboard=document.activeElement===$('closed-book');
+  if(wasReading) shelveCurrent();
+  clearPhoto();
   state=s;since=0;document.body.dataset.phase=s;
   if (wasReading && s!=='read' && page.contains(document.activeElement)) $('next').focus({preventScroll:true});
   page.classList.toggle('open',s==='read');
@@ -249,6 +394,7 @@ function setState(s) {
   $('source').href=wikiRoot+encodeURIComponent(wiki);
   $('book-copy').scrollTop=0;
   recordOpened(title,wiki);
+  void showPhoto(wiki);
   if(audible&&!unitPause()) void speak();
 }
 
@@ -267,7 +413,7 @@ function next(immediate=true) {
   current=randomBuffer.shift() || order[chapter%order.length];
   if(current===old) current=order.find((book)=>book!==old);
   setState(immediate?'read':'walk');
-  if(!immediate||!audible) describe(immediate?'本文を表示中 ／ 音声は「聴く」で開始':'図書館の中を散策中');
+  if(!immediate||!audible) describe(immediate?'本文を表示中 ／ 音声は「聴く」で開始' :'図書館の中で次の一冊を準備中');
   void fillRandom();
 }
 function closeBook() {
@@ -333,6 +479,7 @@ $('book-copy').addEventListener('scroll',()=>{
 },{passive:true});
 
 updateCard();
+displayCollection();
 void updateStatistics();
 void fillRandom();
 function frame(now){
