@@ -31,6 +31,21 @@ const catalog = {
     ['影絵の舞台','影絵','幕の後ろで光を当て、人形の影を客席側に映します。人形の切り抜きや動きだけで、登場する人物の表情や物語の場面が伝わります。'],
     ['和紙を漉く','和紙','水に分散させた植物の繊維を、すき網の上ですくって薄い層にします。乾くと繊維同士が重なり合い、薄くても破れにくい紙になります。'],
   ]},
+  food: {label:'食と発酵',mark:'♨',books:[
+    ['パンがふくらむ理由','パン','発酵させるパンでは、酵母が糖を使って二酸化炭素を生み出します。生地に閉じ込められた気泡がふくらみ、焼き上がったパンの内側に小さな穴を残します。'],
+    ['牛乳がヨーグルトに','ヨーグルト','牛乳に乳酸菌を加えると、乳酸菌が乳糖から乳酸をつくります。酸が増えると牛乳のたんぱく質が集まって固まり、なめらかな食感になります。'],
+    ['味噌ができるまで','味噌','味噌は大豆に麹と塩を合わせ、発酵・熟成させてつくります。麹に米を使う米味噌、麦を使う麦味噌などがあり、材料や熟成の違いが味に表れます。'],
+  ]},
+  travel: {label:'乗り物',mark:'↝',books:[
+    ['新幹線のための線路','新幹線','東海道新幹線は一九六四年に東京と新大阪の間で開業しました。高速で列車を走らせるため、踏切がない専用の線路がつくられました。'],
+    ['熱気球はどう浮く？','熱気球','袋の中の空気をバーナーで温めると、周囲の空気より密度が小さくなります。その差で気球は浮き、空気を冷ましたり逃がしたりして高度を下げます。'],
+    ['帆船は風を受けて進む','帆船','帆船は風の向きに合わせて帆の角度を変えます。風上に向かうときは、風に真っすぐ逆らう代わりに、斜めに進む向きを交互に変えます。'],
+  ]},
+  landforms: {label:'地形と風景',mark:'△',books:[
+    ['川がつくる三角州','三角州','川が海や湖に入ると、水の流れがゆるくなります。運ばれてきた砂や泥がたまり、長い時間をかけて河口の周りに低い土地が広がります。'],
+    ['風が砂丘をつくる','砂丘','風に運ばれた砂がたまると、砂丘ができます。風が当たる側から移動した砂は、風下の斜面に落ちるため、砂丘の形や位置は少しずつ変わります。'],
+    ['フィヨルドの深い入り江','フィヨルド','昔の氷河が陸地を削り、深い谷をつくりました。氷が退いたあと、その谷に海水が入り込むと、切り立った斜面が両側に迫る細長い入り江になります。'],
+  ]},
 };
 const allBooks=Object.entries(catalog).flatMap(([id,cat])=>cat.books.map(([title,wiki,text])=>[title,cat.label,wiki,text,id]));
 
@@ -303,7 +318,7 @@ function setState(s) {
   recordOpened(title,wiki);
   void showPhoto(wiki);
   if(audioReady&&audible&&!unitPause()) void speak();
-  else if(audible&&!audioStarting)describe('本文を表示中 ／ 「朗読を開始」で音声を有効にできます');
+  else if(audible&&!audioStarting)describe('本文を表示中 ／ 再生ボタンで朗読を始められます');
 }
 
 function stop() {
@@ -449,7 +464,7 @@ async function speak() {
     if(!completed){
       if(unitPause())break;
       narrationFailed=true;
-      describe(voice+'を再生できません。「朗読を再試行」を押してください。');
+      describe(voice+'を再生できません。再生ボタンで再試行できます。');
       syncAudioButton();
       break;
     }
@@ -480,12 +495,15 @@ function syncPlayback() {
   if(state==='read') updateTimer();
 }
 function syncAudioButton() {
-  $('listen').textContent=audioReady?(audible?(narrationFailed?'朗読を再試行':'消音'):'音声オン'):'朗読を開始';
-  $('listen').setAttribute('aria-pressed',String(audioReady&&audible));
+  const label=audioStarting?'朗読を準備中':!audioReady?'朗読を開始':paused?'朗読と自動送りを再開':narrationFailed?'朗読を再試行':'朗読と自動送りを一時停止';
+  const button=$('listen');
+  button.dataset.transport=audioReady&&!paused&&!narrationFailed?'pause':'play';
+  button.setAttribute('aria-label',label);
+  button.title=label;
 }
 function activateNarration(){
   if(!audible||audioStarting||audioReady)return;
-  audioStarting=true;
+  audioStarting=true;syncAudioButton();
   let resume;
   // Unlock in the user gesture itself (required by mobile autoplay policies).
   try{actx??=new (window.AudioContext||window.webkitAudioContext)();resume=actx.resume();}catch{}
@@ -496,19 +514,16 @@ function activateNarration(){
 }
 $('listen').onclick=()=>{
   if(!audioReady){activateNarration();return;}
-  if(audible&&narrationFailed){
+  if(!paused&&narrationFailed){
     narrationFailed=false;syncAudioButton();
     void actx?.resume().catch(()=>{});
     if(state==='read'&&!unitPause())void speak();
     return;
   }
-  audible=!audible;syncAudioButton();
-  if(!audible){
-    stop();secondsLeft=Math.max(secondsLeft,10);
-    if(state==='read')updateTimer();describe('消音中');return;
-  }
-  void actx?.resume().catch(()=>{});
-  if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
+  paused=!paused;
+  if(!paused)narrationFailed=false;
+  syncAudioButton();
+  syncPlayback();
 };
 const voiceChoice=$('voice-choice');
 voiceChoice.value=voice;
@@ -529,11 +544,6 @@ voiceChoice.onchange=()=>{
   }else if(state==='read')updateTimer();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&advanceOnReady)syncPlayback();});
-$('pause').onclick=()=>{
-  paused=!paused;$('pause').textContent=paused?'再開':'一時停止';
-  $('pause').setAttribute('aria-pressed',String(paused));
-  syncPlayback();
-};
 $('next').onclick=()=>{activateNarration();next();};
 $('category').value=category;
 $('category').onchange=event=>{activateNarration();changeShelf(event.target.value);};
