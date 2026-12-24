@@ -68,7 +68,7 @@
   </article>
   <footer>
     <div class="controls">
-      <button id="listen" class="control primary" type="button" aria-pressed="false">聴く</button>
+      <button id="listen" class="control primary" type="button" aria-pressed="false">朗読を開始</button>
       <button id="pause" class="control" type="button" aria-pressed="false">一時停止</button>
       <button id="next" class="control" type="button">次の本</button>
       <button id="card-button" class="control card-button" type="button" aria-haspopup="dialog" aria-controls="reading-card"><span>読書カード</span><small id="progress-chip" aria-hidden="true">0 記事</small></button>
@@ -80,7 +80,7 @@
       </label>
       <button id="full" class="control" type="button">全画面</button>
     </div>
-    <div id="status" role="status">音声は「聴く」で開始</div>
+    <div id="status" role="status">本を開くと朗読が始まります</div>
   </footer>
   <dialog id="reading-card" aria-labelledby="card-title">
     <div class="card-sheet">
@@ -97,6 +97,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=6"></script>
+  <script type="module" src="./library.js?v=7"></script>
 </body>
 </html>

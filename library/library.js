@@ -55,7 +55,7 @@ let pendingShelf = false, pictureCheck = null;
 
 let w, h, scale, scenery;
 let clock = 0, last = performance.now(), since = 0, chapter = 0, state = 'walk';
-let paused = false, audible = false, actx, worker, pending = new Map(), job = 0, token = 0;
+let paused = false, audible = true, audioReady = false, audioStarting = false, actx, worker, pending = new Map(), job = 0, token = 0;
 let source, speechAlive = false, engine = '', shown = 0;
 let randomBusy = false, randomRetryAt = 0;
 const shuffle = (id) => allBooks.filter((book)=>id==='all'||book[4]===id).map((book)=>[book,Math.random()]).sort((a,b)=>a[1]-b[1]).map(item=>item[0]);
@@ -510,7 +510,8 @@ function setState(s) {
   $('book-copy').scrollTop=0;
   recordOpened(title,wiki);
   void showPhoto(wiki);
-  if(audible&&!unitPause()) void speak();
+  if(audioReady&&audible&&!unitPause()) void speak();
+  else if(audible&&!audioStarting)describe('本文を表示中 ／ 「朗読を開始」で音声を有効にできます');
 }
 
 function stop() {
@@ -519,7 +520,7 @@ function stop() {
   cancelSegment?.();cancelSegment=null;nativeUtterance=null;nativeStarted=false;
   synth?.cancel();highlight(null);
 }
-function next(immediate=true) {
+function next() {
   stop();
   const old=current;chapter++;
   if(category==='all' && randomBuffer.length)current=randomBuffer.shift();
@@ -531,8 +532,8 @@ function next(immediate=true) {
     }
     current=order[shelfIndex];
   }
-  setState(immediate?'read':'walk');
-  if(!immediate||!audible)describe(immediate?'本文を表示中 ／ 音声は「聴く」で開始':'図書館の中で次の一冊を準備中');
+  setState('read');
+  if(!audible)describe('消音中 ／ 本文を表示中');
   void fillRandom();
 }
 function changeShelf(id) {
@@ -546,9 +547,10 @@ function changeShelf(id) {
   if(!audible)describe((catalog[id]?.label||'おまかせ')+'の本を表示中');
   void fillRandom();
 }
+const reopenDelay=motion ? 0.18 : 0.72;
 function closeBook() {
   if(state!=='read') return;
-  stop();setState('close');describe('本を閉じました');
+  stop();setState('close');describe('次の本を開きます');
 }
 
 function request(text){worker??=new Worker('./voice.mjs',{type:'module'});worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);clearTimeout(p.timer);e.data.error?p.reject(new Error(e.data.error)):p.resolve(e.data)};worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error('voice worker unavailable'))}pending.clear();worker.terminate();worker=null};return new Promise((resolve,reject)=>{const id=++job,timer=setTimeout(()=>{pending.delete(id);reject(new Error('voice timeout'));if(!pending.size){worker?.terminate();worker=null}},26000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,text})})}
@@ -642,7 +644,7 @@ function playNative(segment,key) {
   });
 }
 async function speak() {
-  if(!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
+  if(!audioReady||!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
   const key=++token;
   speechAlive=true;
   updateTimer();
@@ -691,15 +693,31 @@ function syncPlayback() {
   }
   if(state==='read') updateTimer();
 }
-$('listen').onclick=async()=>{
-  audible=!audible;
-  $('listen').textContent=audible?'消音':'聴く';
-  $('listen').setAttribute('aria-pressed',String(audible));
-  if(!audible){stop();secondsLeft=Math.max(secondsLeft,10);if(state==='read')updateTimer();describe('消音中');return;}
+function syncAudioButton() {
+  $('listen').textContent=audioReady?(audible?'消音':'音声オン'):'朗読を開始';
+  $('listen').setAttribute('aria-pressed',String(audioReady&&audible));
+}
+function activateNarration(){
+  if(!audible||audioStarting||audioReady)return;
+  audioStarting=true;
+  let resume;
+  // Unlock in the user gesture itself (required by mobile autoplay policies).
+  try{actx??=new (window.AudioContext||window.webkitAudioContext)();resume=actx.resume();}catch{}
+  synth?.getVoices();
+  Promise.resolve(resume).catch(()=>{}).finally(()=>{
+    audioStarting=false;audioReady=true;syncAudioButton();
+    if(audible && state==='read' && !unitPause())void speak();
+  });
+}
+$('listen').onclick=()=>{
+  if(!audioReady){activateNarration();return;}
+  audible=!audible;syncAudioButton();
+  if(!audible){
+    stop();secondsLeft=Math.max(secondsLeft,10);
+    if(state==='read')updateTimer();describe('消音中');return;
+  }
   if(engine==='none'||engine==='browser')engine='';
-  try{actx??=new (window.AudioContext||window.webkitAudioContext)();await actx.resume();}catch{}
-  if(!audible)return;
-  synth?.getVoices();describe('音声をオン ／ 次の朗読から');
+  void actx?.resume().catch(()=>{});
   if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
 };
 $('pause').onclick=()=>{
@@ -707,10 +725,11 @@ $('pause').onclick=()=>{
   $('pause').setAttribute('aria-pressed',String(paused));
   syncPlayback();
 };
-$('next').onclick=()=>next();
+$('next').onclick=()=>{activateNarration();next();};
 $('category').value=category;
-$('category').onchange=event=>changeShelf(event.target.value);
+$('category').onchange=event=>{activateNarration();changeShelf(event.target.value);};
 $('closed-book').onclick=()=>{
+  activateNarration();
   if(state==='close'){next();$('title').focus({preventScroll:true});}
   else if(state==='walk')setState('read');
 };
@@ -747,7 +766,7 @@ function frame(now){
     clock+=dt;since+=dt;
     if(state==='walk'&&since>=(chapter===0?7:5))setState('read');
     else if(state==='read'&&!hold&&!speechAlive){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}
-    else if(state==='close'&&since>=2.5)next(false);
+    else if(state==='close'&&since>=reopenDelay)next();
   }
   if(state==='read')updateTimer();
   drawRoom(clock);requestAnimationFrame(frame);
