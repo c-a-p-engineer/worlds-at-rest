@@ -1,3 +1,5 @@
+import {initOceanScene} from './ocean-scene.mjs';
+
 const catalog = {
   space: {label:'宇宙', mark:'✶', books:[
     ['木星のオーロラ','木星','木星にもオーロラがあります。地球と同じように極の近くが光りますが、木星では、火山活動が盛んな衛星イオから来た粒子も、その光に関わっています。'],
@@ -35,7 +37,7 @@ const allBooks=Object.entries(catalog).flatMap(([id,cat])=>cat.books.map(([title
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
-const g = canvas.getContext('2d', { alpha: false });
+initOceanScene(canvas);
 const motion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const synth = window.speechSynthesis;
 const apiRoot = 'https://ja.wikipedia.org/w/api.php';
@@ -51,12 +53,31 @@ const randomBuffer = [];
 let stats = { total: null, loading: true };
 let storageAvailable = true;
 let history = loadHistory();
-let pendingShelf = false, pictureCheck = null;
+let pictureCheck = null;
 
-let w, h, scale, scenery;
-let clock = 0, last = performance.now(), since = 0, chapter = 0, state = 'walk';
+let last = performance.now(), since = 0, state = 'init';
 let paused = false, audible = true, audioReady = false, audioStarting = false, actx, worker, pending = new Map(), job = 0, token = 0;
 let source, speechAlive = false, engine = '', shown = 0;
+const narrationChoiceKey='worlds-at-rest.library.narration.v1';
+let narrationChoice='chibi:mio', advanceOnReady=false;
+try { narrationChoice=localStorage.getItem(narrationChoiceKey)||narrationChoice; } catch {}
+const nativeVoices=()=> (synth?.getVoices()||[]).filter(v=>/^ja(?:[-_]|$)/i.test(v.lang));
+function selectedNativeVoice() {
+  const list=nativeVoices();
+  if(!narrationChoice.startsWith('native:')) return list[0];
+  return list.find(v=>v.voiceURI===narrationChoice.slice(7));
+}
+function renderVoiceChoices() {
+  const voices=$('voice-choice');
+  const items=[['chibi:mio','mio（chibi-tts）']];
+  if(window.speechSynthesis)items.push(['native:auto','端末の日本語音声（自動）']);
+  for(const v of new Map(nativeVoices().filter(v=>v.voiceURI).map(v=>[v.voiceURI,v])).values())items.push(['native:'+v.voiceURI,v.name+'（端末）']);
+  if(!items.some(([id])=>id===narrationChoice)&&narrationChoice.startsWith('native:')) {
+    items.push([narrationChoice,'前回選んだ音声（現在利用できません）']);
+  }
+  voices.replaceChildren(...items.map(([id,label])=>new Option(label,id)));
+  voices.value=narrationChoice;
+}
 let randomBusy = false, randomRetryAt = 0;
 const shuffle = (id) => allBooks.filter((book)=>id==='all'||book[4]===id).map((book)=>[book,Math.random()]).sort((a,b)=>a[1]-b[1]).map(item=>item[0]);
 let category='all';
@@ -71,9 +92,6 @@ function placePhoto() {
 }
 mobilePage.addEventListener('change',placePhoto);placePhoto();
 
-const rand = (j,k=0) => { const x = Math.sin(j*78.233+k*66.71+3.123)*43758.5453; return x-Math.floor(x); };
-const clamp = (x) => Math.max(0, Math.min(1,x));
-const soft = (x) => (x=clamp(x))*x*(3-2*x);
 function titleKey(title) { return title.normalize('NFC').replace(/_/g,' ').trim(); }
 
 function loadHistory() {
@@ -94,14 +112,12 @@ function loadHistory() {
 
 function recordOpened(title, wiki) {
   const key = titleKey(wiki);
-  pendingShelf = !history.has(key);
   history.set(key, { title, wiki, time: Date.now() });
   if (storageAvailable) {
     try { localStorage.setItem(storageKey, JSON.stringify([...history.values()])); }
     catch { storageAvailable = false; }
   }
   updateCard();
-  displayCollection();
 }
 
 function updateCard(renderRows = card.open) {
@@ -225,81 +241,6 @@ async function showPhoto(wiki) {
   } catch { /* A missing or unverifiable image leaves the book text-only. */ }
 }
 
-const bindingColors=['#ae635b','#789785','#b2975e','#a1778c','#628da3','#a77355','#8874a6','#7b9164','#a4876c','#9a5056'];
-const cabinetColumns=6, cabinetRows=3, cabinetCapacity=cabinetColumns*cabinetRows;
-let cabinetPage=Math.max(0,Math.ceil(history.size/cabinetCapacity)-1);
-const landingBooks=new Set();
-function binding(wiki, index) {
-  // Stable decoration derived from this article, not re-randomized on each redraw.
-  let sum=97+(index%23)*41;
-  for(const chr of wiki)sum=(sum*31+chr.codePointAt(0))%100003;
-  return {color:bindingColors[sum%bindingColors.length], height:(61+(sum%33))+'%',width:(55+(Math.floor(sum/17)%39))+'%'};
-}
-function displayCollection() {
-  const total=history.size-(pendingShelf?1:0);
-  const pageCount=Math.max(1,Math.ceil(total/cabinetCapacity));
-  cabinetPage=Math.min(Math.max(0,cabinetPage),pageCount-1);
-  const offset=cabinetPage*cabinetCapacity, entries=[...history.values()].slice(offset,offset+cabinetCapacity);
-  const ledge=$('collection-books'), rows=document.createDocumentFragment();
-  for(let r=0;r<cabinetRows;r++){
-    const row=document.createElement('div');row.className='shelf-row';
-    for(let c=0;c<cabinetColumns;c++){
-      const i=r*cabinetColumns+c, index=offset+i, slot=document.createElement('div');
-      slot.className='shelf-slot';slot.dataset.index=String(index);
-      const record=index<total?entries[i]:null;
-      if(record){
-        const spine=document.createElement('span'), {color,height,width}=binding(record.wiki,index);
-        spine.className='shelf-book'+(landingBooks.has(index)?' landing':'');slot.classList.add('filled');
-        spine.style.setProperty('--book-c',color);
-        spine.style.setProperty('--spine-h',height);
-        spine.style.setProperty('--spine-w',width);
-        slot.append(spine);
-      }
-      row.append(slot);
-    }
-    rows.append(row);
-  }
-  ledge.replaceChildren(rows);
-  $('collection-count').textContent=jaNumber.format(total)+'冊';
-  ledge.dataset.count=String(total);
-  $('cabinet-nav').hidden=pageCount<=1;
-  $('cabinet-page').textContent=(cabinetPage+1)+' / '+pageCount;
-  $('cabinet-prev').disabled=cabinetPage===0;
-  $('cabinet-next').disabled=cabinetPage===pageCount-1;
-}
-function shelveCurrent() {
-  if(!pendingShelf)return;
-  pendingShelf=false;
-  const index=history.size-1, record=[...history.values()].at(-1);
-  cabinetPage=Math.floor(index/cabinetCapacity);
-  const canAnimate=!motion&&typeof page.animate==='function';
-  if(canAnimate)landingBooks.add(index);
-  displayCollection();
-  if(!canAnimate)return;
-  const selector='[data-index="'+index+'"] .shelf-book';
-  const settle=()=>{
-    landingBooks.delete(index);
-    $('collection-books').querySelector(selector)?.classList.remove('landing');
-  };
-  const slot=$('collection-books').querySelector(selector)?.getBoundingClientRect();
-  if(!slot){settle();return;}
-  const box=page.getBoundingClientRect(), book=document.createElement('span');
-  book.className='shelving-book';book.setAttribute('aria-hidden','true');
-  book.style.setProperty('--book-c',binding(record.wiki,index).color);
-  const x=box.x+box.width*.70-21.5, y=box.y+box.height*.55-29;
-  const dx=(slot.x+slot.width/2-21.5)-x, dy=(slot.y+slot.height/2-29)-y;
-  book.style.left=x+'px';book.style.top=y+'px';
-  document.body.append(book);
-  const animation=book.animate([
-    {transform:'translate(0,0) rotate(-24deg) scale(1.18)',opacity:0},
-    {transform:'translate('+dx*.34+'px,'+(dy*.4-25)+'px) rotate(-16deg) scale(.94)',opacity:1,offset:.25},
-    {transform:'translate('+dx*.92+'px,'+(dy-5)+'px) rotate(1deg) scale('+Math.max(slot.width/41,.16)+','+Math.max(slot.height/57,.26)+')',opacity:1,offset:.88},
-    {transform:'translate('+dx+'px,'+dy+'px) rotate(0) scale('+slot.width/43+','+slot.height/58+')',opacity:.88},
-  ],{duration:820,easing:'cubic-bezier(.26,.68,.28,1)'});
-  const finish=()=>{settle();book.remove();};
-  animation.finished.then(finish,finish);
-}
-
 async function updateStatistics() {
   try {
     const query = await wikiQuery({meta:'siteinfo', siprop:'statistics'});
@@ -352,145 +293,9 @@ async function fillRandom() {
 }
 
 function describe(msg) { $('status').textContent=msg; }
-function drawGradient(ctx,x,y,xx,yy,colors) {
-  const z=ctx.createLinearGradient(x,y,xx,yy);
-  colors.forEach((color,i)=>z.addColorStop(i/(colors.length-1),color));
-  return z;
-}
-function poly(ctx,color,...points) {
-  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);
-  for (const point of points.slice(1)) ctx.lineTo(...point);
-  ctx.closePath();ctx.fill();
-}
-function glow(ctx,x,y,r,color) {
-  const z=ctx.createRadialGradient(x,y,0,x,y,r);z.addColorStop(0,color);z.addColorStop(1,'#f8c77b00');
-  ctx.fillStyle=z;ctx.fillRect(x-r,y-r,r*2,r*2);
-}
-const tones=['#9a6557','#a07560','#6d8582','#a08858','#655875','#8a747e','#c0a37b','#945650'];
-
-function makeScenery() {
-  // A single fixed room. The view never switches to sky or crosses the window.
-  const scene=document.createElement('canvas');scene.width=canvas.width;scene.height=canvas.height;
-  const c=scene.getContext('2d');
-  c.setTransform(scale,0,0,scale,0,0);
-  const compact=w<=680;
-  const a=Math.min(w,h), x=w*(compact?.385:.5), ceiling=h*.16, floor=h*.70, inner=Math.min(w*(compact?.23:.26),a*.31);
-  c.fillStyle=drawGradient(c,0,0,w,h,['#362732','#6c4946','#332632']);c.fillRect(0,0,w,h);
-  poly(c,'#33252f',[0,0],[w,0],[x+inner,ceiling],[x-inner,ceiling]);
-  poly(c,drawGradient(c,0,floor,0,h,['#5e4037','#39272c']),[0,h],[x-inner,floor],[x+inner,floor],[w,h]);
-  c.strokeStyle='#b683594a';c.lineWidth=1;
-  for(let i=-9;i<=9;i++){
-    c.beginPath();c.moveTo(x+i*inner/9,floor);c.lineTo(x+i*Math.max(w*.11,a*.13),h);c.stroke();
-  }
-  c.strokeStyle='#2b1a227c';
-  for(let i=1;i<=7;i++){
-    const row=floor+(i*i/49)*(h-floor);
-    c.beginPath();c.moveTo(0,row);c.lineTo(w,row);c.stroke();
-  }
-  const rw=Math.min(w*(compact?.34:.39),a*.45), ry=h*.245, rh=h*.40, rx=x-rw/2;
-  let radius=Math.min(rw*.49,rh*.43);
-  c.beginPath();c.roundRect(rx-7,ry-7,rw+14,rh+14,[radius+6,radius+6,4,4]);c.fillStyle='#342631';c.fill();
-  c.save();c.beginPath();c.roundRect(rx,ry,rw,rh,[radius,radius,2,2]);c.clip();
-  c.fillStyle=drawGradient(c,0,ry,0,ry+rh,['#64709a','#aa8ca0','#edba92']);c.fillRect(rx,ry,rw,rh);
-  glow(c,x+rw*.21,ry+rh*.38,rw*.44,'#ffdda7b8');
-  c.fillStyle='#ffd8a3';c.beginPath();c.arc(x+rw*.20,ry+rh*.38,rw*.049,0,Math.PI*2);c.fill();
-  for(let j=0;j<10;j++){
-    c.save();c.translate(rx+rw*rand(j,20),ry+rh*(.58+rand(j,3)*.5));c.scale(1,.27);
-    glow(c,0,0,rw*(.12+rand(j,11)*.46),'#ffe1c08a');c.restore();
-  }
-  // Rooftops, chimneys and treetops lie beneath the horizon. No exterior cut.
-  const ground=ry+rh*.89;
-  for(let depth=0;depth<2;depth++){
-    c.fillStyle=depth===0?'#a5898c':'#80676a';
-    for(let j=0;j<11;j++){
-      const bx=rx-rw*.06+j*rw*.105, bw=rw*(.08+rand(j,11+depth)*.09);
-      const by=ground-rh*(.18+(depth===0?.07:0)+rand(j,14+depth)*.10)+(depth===0?0:rh*.05);
-      const roof=rh*(.055+rand(j,9)*.05);
-      poly(c,depth===0?'#a5898c':'#786469',[bx,by],[bx+bw*.46,by-roof],[bx+bw,by],[bx+bw,ground+rh*.17],[bx,ground+rh*.17]);
-      if(depth===1){
-        c.fillStyle='#69535d';c.fillRect(bx+bw*.68,by-roof*.87,bw*.11,roof);
-        c.fillStyle='#edbb83a0';c.fillRect(bx+bw*.30,by+rh*.045,bw*.12,rh*.021);
-      }
-    }
-  }
-  for(let j=0;j<12;j++){
-    const tx=rx+j*rw*.102,ty=ground+rh*(.09+rand(j,13)*.07), rad=rw*(.037+rand(j,11)*.05);
-    c.fillStyle='#695761';c.fillRect(tx-1,ty-rad*1.7,2,rad*1.7);
-    for(let k=0;k<3;k++){
-      c.fillStyle=['#65736a','#788073','#837e6d'][k];c.beginPath();
-      c.ellipse(tx+(k-1)*rad*.43,ty-rad*(1.26+rand(j,k)*.46),rad*.63,rad*.83,0,0,Math.PI*2);c.fill();
-    }
-  }
-  c.fillStyle='#665058';c.fillRect(x-2,ry,4,rh);c.fillRect(rx,ry+rh*.58,rw,4);
-  c.restore();
-  c.strokeStyle='#ba8e69';c.lineWidth=1;c.beginPath();
-  c.roundRect(rx-5,ry-5,rw+10,rh+10,[radius+4,radius+4,3,3]);c.stroke();
-
-  const fitting=$('collection-shelf').getBoundingClientRect();
-  for(const side of [-1,1]) {
-    c.save();
-    if(side===1){
-      // Cut an actual bay out of the public bookcase. This region is not laid over book spines.
-      c.beginPath();
-      c.rect(0,0,w,h);
-      c.rect(fitting.left-2,fitting.top-2,fitting.width+4,fitting.height+4);
-      c.clip('evenodd');
-    }
-    const depth=Math.max(w*.27,a*.23);
-    c.save();c.translate(x+side*(inner+.023*a),ceiling);c.scale(side,1);
-    const overallHeight=h*.65;
-    poly(c,drawGradient(c,0,0,depth,0,['#65443d','#4a2c31','#3e2a34']),[0,0],[depth*1.28,-h*.12],[depth*1.28,overallHeight],[0,overallHeight*.72]);
-    for(let q=0;q<5;q++){
-      const ySome=q*overallHeight*.142, thick=overallHeight*.122;
-      poly(c,'#2d202b',[4,ySome+2],[depth*1.27,ySome-h*.065],[depth*1.27,ySome+thick*1.53],[4,ySome+thick]);
-      for(let k=0;k<28;k++){
-        const pos=k/28, xx=5+depth*1.26*pos, bw=Math.max(2,depth*(.022+rand(k,q+side)*.007));
-        const base=ySome+thick+pos*(-h*.065+thick*.48);
-        const tall=thick*(.59+rand(k+side,q)*.35)*(1+pos*.52);
-        c.fillStyle=tones[Math.floor(rand(k+17*q,side+2)*tones.length)];c.fillRect(xx,base-tall,bw,tall);
-        c.fillStyle='#f7daa476';c.fillRect(xx+.6,base-tall+2,Math.max(1,bw-1.2),1.3);
-        c.fillStyle='#20182172';c.fillRect(xx+bw-1,base-tall,1,tall);
-      }
-      poly(c,'#a17056',[0,ySome+thick],[depth*1.28,ySome+thick*1.48-h*.065],[depth*1.28,ySome+thick*1.56-h*.065],[0,ySome+thick*1.1]);
-    }
-    poly(c,'#553a37',[0,0],[6,-2],[6,overallHeight*.735],[0,overallHeight*.73]);
-    poly(c,'#ab7959',[0,0],[2,0],[2,overallHeight*.729],[0,overallHeight*.73]);
-    c.restore();c.restore();
-    const lx=x+side*Math.min(w*.19,inner*.86), ly=h*.56;
-    glow(c,lx,ly,a*.19,'#fbc78346');
-    c.strokeStyle='#6d4d42';c.lineWidth=2;c.beginPath();c.moveTo(lx,ly-a*.092);c.lineTo(lx,ly+a*.026);c.stroke();
-    poly(c,'#e5b476',[lx-a*.023,ly-a*.025],[lx+a*.024,ly-a*.025],[lx+a*.039,ly+a*.021],[lx-a*.041,ly+a*.021]);
-    glow(c,lx,ly+a*.025,a*.076,'#eccc8e55');
-  }
-  const deskY=h*.65;
-  poly(c,drawGradient(c,0,deskY,0,h,['#553837','#7c5142','#3b252a']),[x-w*.29,deskY],[x+w*.29,deskY],[x+w*.55,h*1.03],[x-w*.55,h*1.03]);
-  c.strokeStyle='#d2925b43';c.lineWidth=1;
-  for(let k=0;k<19;k++){
-    const yy=deskY+(h-deskY)*rand(k,12);
-    c.beginPath();c.moveTo(x-w*.34,yy);c.bezierCurveTo(x-w*.15,yy+3,x+w*.12,yy-3,x+w*.41,yy+2);c.stroke();
-  }
-  return scene;
-}
-
-function drawRoom(t) {
-  g.drawImage(scenery,0,0,w,h);
-  if (motion) return;
-  for (let j=0;j<16;j++) {
-    const x=(rand(j,20)*w+t*(2+rand(j,13)*3))%w;
-    const y=h*(.24+rand(j,6)*.47)+Math.sin(t*.35+j)*4;
-    glow(g,x,y,1.5+rand(j,9)*2,'#ffe3ae95');
-  }
-}
-function size() {
-  w=canvas.clientWidth;h=canvas.clientHeight;scale=Math.min(devicePixelRatio||1,1.8);
-  canvas.width=w*scale;canvas.height=h*scale;g.setTransform(scale,0,0,scale,0,0);scenery=makeScenery();
-}
-addEventListener('resize',size);size();
-
 const unitPause=()=>paused||card.open;
 function setState(s) {
   const wasReading=state==='read', openingByKeyboard=document.activeElement===$('closed-book');
-  if(wasReading) shelveCurrent();
   clearPhoto();
   state=s;since=0;document.body.dataset.phase=s;
   if (wasReading && s!=='read' && page.contains(document.activeElement)) $('next').focus({preventScroll:true});
@@ -515,14 +320,18 @@ function setState(s) {
 }
 
 function stop() {
-  token++;speechAlive=false;
+  token++;speechAlive=false;advanceOnReady=false;
+  if(pending.size) {
+    for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('cancelled'));}
+    pending.clear();worker?.terminate();worker=null;
+  }
   if(source){source.onended=null;try{source.stop()}catch{}source=null;}
   cancelSegment?.();cancelSegment=null;nativeUtterance=null;nativeStarted=false;
   synth?.cancel();highlight(null);
 }
 function next() {
   stop();
-  const old=current;chapter++;
+  const old=current;
   if(category==='all' && randomBuffer.length)current=randomBuffer.shift();
   else {
     shelfIndex++;
@@ -541,20 +350,41 @@ function changeShelf(id) {
   stop();
   category=id;shelfIndex=0;order=shuffle(category);
   if(order[0]===current && order.length>1)[order[0],order[1]]=[order[1],order[0]];
-  current=order[0];chapter++;
+  current=order[0];
   try {localStorage.setItem(categoryKey,category);} catch {}
   setState('read');
   if(!audible)describe((catalog[id]?.label||'おまかせ')+'の本を表示中');
   void fillRandom();
 }
-const reopenDelay=motion ? 0.18 : 0.72;
+const reopenDelay=motion ? 0.05 : 0.38;
 function closeBook() {
   if(state!=='read') return;
   stop();setState('close');describe('次の本を開きます');
 }
 
-function request(text){worker??=new Worker('./voice.mjs',{type:'module'});worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);clearTimeout(p.timer);e.data.error?p.reject(new Error(e.data.error)):p.resolve(e.data)};worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error('voice worker unavailable'))}pending.clear();worker.terminate();worker=null};return new Promise((resolve,reject)=>{const id=++job,timer=setTimeout(()=>{pending.delete(id);reject(new Error('voice timeout'));if(!pending.size){worker?.terminate();worker=null}},26000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,text})})}
-const waitAfterVoice=3;
+function request(text){
+  const active=worker??=new Worker('./voice.mjs',{type:'module'});
+  active.onmessage=e=>{
+    if(worker!==active)return;
+    const p=pending.get(e.data.id);
+    if(!p)return;
+    pending.delete(e.data.id);clearTimeout(p.timer);
+    e.data.error?p.reject(Error(e.data.error)):p.resolve(e.data);
+  };
+  active.onerror=()=>{
+    if(worker!==active)return;
+    for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('voice worker unavailable'));}
+    pending.clear();active.terminate();worker=null;
+  };
+  return new Promise((resolve,reject)=>{
+    const id=++job,timer=setTimeout(()=>{
+      pending.delete(id);reject(Error('voice timeout'));
+      if(worker===active&&!pending.size){active.terminate();worker=null;}
+    },26000);
+    pending.set(id,{resolve,reject,timer});
+    active.postMessage({id,text});
+  });
+}
 let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
 let nativeUtterance=null, nativeStarted=false, cancelSegment=null;
 function prepareReading(title,text) {
@@ -587,7 +417,7 @@ function highlight(segment) {
 }
 function updateTimer() {
   const text=hold?'開いたまま ／ 自動で閉じません':unitPause()?'カウント停止中':
-    speechAlive?'朗読後 '+waitAfterVoice+' 秒で閉じます':Math.ceil(secondsLeft)+' 秒で閉じます';
+    speechAlive?'朗読が終わると次の本へ':advanceOnReady?'次の本を開きます':Math.ceil(secondsLeft)+' 秒で閉じます';
   if(oldTimerText!==text){$('book-timer').textContent=text;oldTimerText=text;}
 }
 function stillReading(key) { return key===token && state==='read' && audible; }
@@ -603,10 +433,13 @@ async function playChibi(segment,key) {
     const gain=actx.createGain();gain.gain.value=.82;
     clip.buffer=buffer;clip.connect(gain).connect(actx.destination);clip.playbackRate.value=.94;
     source=clip;
-    cancelSegment=()=>resolve(false);
+    const cancel=()=>resolve(false);
+    cancelSegment=cancel;
     clip.onended=()=>{
-      if(source===clip)source=null;
-      cancelSegment=null;highlight(null);resolve(stillReading(key));
+      if(source!==clip || !stillReading(key)){resolve(false);return;}
+      source=null;
+      if(cancelSegment===cancel)cancelSegment=null;
+      highlight(null);resolve(true);
     };
     try {
       clip.start();
@@ -615,16 +448,19 @@ async function playChibi(segment,key) {
   });
 }
 function playNative(segment,key) {
-  const voice=synth?.getVoices().find(v=>/^ja\b/i.test(v.lang));
+  const voice=selectedNativeVoice()||(narrationChoice==='native:auto'?null:!narrationChoice.startsWith('native:')?nativeVoices()[0]:null);
   if(!voice||!stillReading(key)||unitPause())return Promise.resolve(false);
   return new Promise(resolve=>{
     const u=new SpeechSynthesisUtterance(segment.text);
     nativeUtterance=u;nativeStarted=false;
+    let settled=false;
     const finish=(ok)=>{
+      if(settled)return;
+      settled=true;
       clearTimeout(startTimeout);clearTimeout(endTimeout);
       u.onstart=u.onend=u.onerror=null;
-      if(nativeUtterance===u){nativeUtterance=null;nativeStarted=false;cancelSegment=null;}
-      highlight(null);resolve(ok && stillReading(key));
+      if(nativeUtterance===u){nativeUtterance=null;nativeStarted=false;cancelSegment=null;highlight(null);}
+      resolve(ok && stillReading(key));
     };
     let endTimeout;
     const startTimeout=setTimeout(()=>{finish(false);synth.cancel();},10000);
@@ -636,7 +472,7 @@ function playNative(segment,key) {
       // Browser engines occasionally fail to emit end. Do not expire speech while paused.
       const watchdog=()=>{if(unitPause()){endTimeout=setTimeout(watchdog,10000);return;}finish(false);synth.cancel();};
       endTimeout=setTimeout(watchdog,Math.max(20000,segment.text.length*330));
-      describe('端末の日本語音声 ／ 朗読中');
+      describe(voice.name+'（端末） ／ 朗読中');
     };
     u.onend=()=>finish(true);
     u.onerror=()=>finish(false);
@@ -646,6 +482,8 @@ function playNative(segment,key) {
 async function speak() {
   if(!audioReady||!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
   const key=++token;
+  // An explicit native voice never silently switches to a different selection.
+  if(narrationChoice.startsWith('native:')&&engine!=='none')engine='browser';
   speechAlive=true;
   updateTimer();
   while(speechCursor<speechPlan.length&&stillReading(key)&&!unitPause()){
@@ -667,7 +505,8 @@ async function speak() {
       if(unitPause())break;
       engine='none';
       secondsLeft=Math.max(secondsLeft,15);
-      describe('音声が利用できないため本文のみ');
+      describe('この音声は再生できません。音声を切り替えるか、「朗読を再試行」を押してください。');
+      syncAudioButton();
       break;
     }
     speechCursor++;
@@ -675,8 +514,10 @@ async function speak() {
   if(!stillReading(key))return;
   speechAlive=false;
   if(speechCursor===speechPlan.length){
-    secondsLeft=waitAfterVoice;
-    describe('朗読終了');
+    secondsLeft=0;
+    advanceOnReady=!hold;
+    if(advanceOnReady&&!unitPause()&&!document.hidden){next();return;}
+    describe(hold?'朗読終了 ／ 開いたまま':'朗読終了');
   }
   updateTimer();
 }
@@ -689,12 +530,15 @@ function syncPlayback() {
   }else if(audible){
     void actx?.resume().catch(()=>{});
     if(nativeUtterance&&nativeStarted)synth?.resume();
-    if(state==='read')void speak();
+    if(state==='read'){
+      if(advanceOnReady&&!hold&&!document.hidden){next();return;}
+      void speak();
+    }
   }
   if(state==='read') updateTimer();
 }
 function syncAudioButton() {
-  $('listen').textContent=audioReady?(audible?'消音':'音声オン'):'朗読を開始';
+  $('listen').textContent=audioReady?(audible?(engine==='none'?'朗読を再試行':'消音'):'音声オン'):'朗読を開始';
   $('listen').setAttribute('aria-pressed',String(audioReady&&audible));
 }
 function activateNarration(){
@@ -711,6 +555,12 @@ function activateNarration(){
 }
 $('listen').onclick=()=>{
   if(!audioReady){activateNarration();return;}
+  if(audible&&engine==='none'){
+    engine='';syncAudioButton();
+    void actx?.resume().catch(()=>{});
+    if(state==='read'&&!unitPause())void speak();
+    return;
+  }
   audible=!audible;syncAudioButton();
   if(!audible){
     stop();secondsLeft=Math.max(secondsLeft,10);
@@ -720,6 +570,23 @@ $('listen').onclick=()=>{
   void actx?.resume().catch(()=>{});
   if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
 };
+renderVoiceChoices();
+synth?.addEventListener?.('voiceschanged',renderVoiceChoices);
+$('voice-choice').onchange=event=>{
+  const selected=event.target.value;
+  if(!selected||selected===narrationChoice)return;
+  stop();narrationChoice=selected;engine='';syncAudioButton();
+  try { localStorage.setItem(narrationChoiceKey,selected); } catch {}
+  // The selection is independent of mute, and replaces only the current sentence.
+  if(audible){
+    if(!audioReady)activateNarration();
+    else if(state==='read'&&!unitPause()){
+      void actx?.resume().catch(()=>{});
+      void speak();
+    }
+  }
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&advanceOnReady)syncPlayback();});
 $('pause').onclick=()=>{
   paused=!paused;$('pause').textContent=paused?'再開':'一時停止';
   $('pause').setAttribute('aria-pressed',String(paused));
@@ -731,17 +598,18 @@ $('category').onchange=event=>{activateNarration();changeShelf(event.target.valu
 $('closed-book').onclick=()=>{
   activateNarration();
   if(state==='close'){next();$('title').focus({preventScroll:true});}
-  else if(state==='walk')setState('read');
 };
 $('close').onclick=closeBook;
-$('hold-book').onclick=()=>{hold=!hold;$('hold-book').setAttribute('aria-pressed',String(hold));updateTimer();};
+$('hold-book').onclick=()=>{
+  hold=!hold;$('hold-book').setAttribute('aria-pressed',String(hold));
+  if(!hold&&audible&&speechCursor===speechPlan.length&&!unitPause()&&!document.hidden){next();return;}
+  updateTimer();
+};
 $('full').onclick=()=>{
   if(document.fullscreenElement)void document.exitFullscreen();
   else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>describe('このブラウザでは全画面表示を開始できません'));
   else describe('このブラウザでは全画面表示を利用できません');
 };
-$('cabinet-prev').onclick=()=>{cabinetPage--;displayCollection();};
-$('cabinet-next').onclick=()=>{cabinetPage++;displayCollection();};
 $('card-button').onclick=()=>{
   if(card.open)return;
   updateCard(true);
@@ -756,19 +624,18 @@ $('book-copy').addEventListener('scroll',()=>{
   if(state==='read'&&!speechAlive){secondsLeft=Math.max(secondsLeft,8);updateTimer();}
 },{passive:true});
 
-updateCard();
-displayCollection();
+setState('read');
 void updateStatistics();
 void fillRandom();
 function frame(now){
   const dt=Math.max(0,Math.min(.15,(now-last)/1000));last=now;
   if(!unitPause()&&!document.hidden){
-    clock+=dt;since+=dt;
-    if(state==='walk'&&since>=(chapter===0?7:5))setState('read');
+    since+=dt;
+    if(state==='read'&&advanceOnReady&&!hold){next();}
     else if(state==='read'&&!hold&&!speechAlive){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}
     else if(state==='close'&&since>=reopenDelay)next();
   }
   if(state==='read')updateTimer();
-  drawRoom(clock);requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

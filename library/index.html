@@ -2,31 +2,22 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
-  <title>街の図書館 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=6">
+  <meta name="description" content="草原の高台で海を眺めながら、ウィキペディアの本を読んだり、朗読を聴いたり。"><title>海を望む読書席 | Worlds at Rest</title>
+  <link rel="stylesheet" href="./library.css?v=8">
 </head>
-<body data-phase="walk">
+<body data-phase="read">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
   <header class="site-head">
     <div class="eyebrow">WORLDS AT REST ／ 静かな世界</div>
-    <h1>街の図書館</h1>
-    <p>街の音から離れて、気になる本を一冊。</p>
+    <h1>海を望む読書席</h1>
+    <p>潮風を感じながら、気になる本を一冊。</p>
   </header>
   <button id="closed-book" type="button" aria-label="本を開く" title="本を開く">
     <span class="closed-hardback" aria-hidden="true">
       <span class="closed-pages"></span>
-      <span class="closed-board"><span class="closed-ornament">◇</span><span class="closed-title">街の図書館</span></span>
+      <span class="closed-board"><span class="closed-ornament">◇</span><span class="closed-title">海を望む読書席</span></span>
     </span>
   </button>
-  <aside id="collection-shelf" aria-labelledby="collection-label">
-    <div class="cabinet-heading"><span id="collection-label">自分の本棚</span><span id="collection-count">0冊</span></div>
-    <div id="collection-books" aria-hidden="true"></div>
-    <div id="cabinet-nav" hidden>
-      <button id="cabinet-prev" type="button" aria-label="前の本棚">‹</button>
-      <span id="cabinet-page"></span>
-      <button id="cabinet-next" type="button" aria-label="次の本棚">›</button>
-    </div>
-  </aside>
   <article id="page" aria-labelledby="title" inert>
     <div class="spread">
       <svg class="leather" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true">
@@ -44,7 +35,7 @@
           <h2 id="title" tabindex="-1"></h2>
           <span class="rule" aria-hidden="true"></span>
           <div id="left-photo"></div>
-          <p class="press-name" aria-hidden="true">街の図書館 蔵書</p>
+          <p class="press-name" aria-hidden="true">海辺の読書</p>
         </div>
         <span class="folio-number" aria-hidden="true">I</span>
       </section>
@@ -69,10 +60,13 @@
   <footer>
     <div class="controls">
       <button id="listen" class="control primary" type="button" aria-pressed="false">朗読を開始</button>
+      <label class="category-control voice-control" for="voice-choice"><span>声</span>
+        <select id="voice-choice" class="control" aria-label="朗読の声"><option value="chibi:mio">mio（chibi-tts）</option></select>
+      </label>
       <button id="pause" class="control" type="button" aria-pressed="false">一時停止</button>
       <button id="next" class="control" type="button">次の本</button>
       <button id="card-button" class="control card-button" type="button" aria-haspopup="dialog" aria-controls="reading-card"><span>読書カード</span><small id="progress-chip" aria-hidden="true">0 記事</small></button>
-      <label class="category-control" for="category"><span>棚</span>
+      <label class="category-control" for="category"><span>テーマ</span>
         <select id="category" class="control" aria-label="本のカテゴリ">
           <option value="all">おまかせ</option><option value="space">宇宙</option><option value="life">いきもの</option>
           <option value="nature">地球・自然</option><option value="history">歴史</option><option value="technology">科学・技術</option><option value="culture">文化</option>
@@ -80,11 +74,11 @@
       </label>
       <button id="full" class="control" type="button">全画面</button>
     </div>
-    <div id="status" role="status">本を開くと朗読が始まります</div>
+    <div id="status" role="status">「朗読を開始」で音声を有効にできます</div>
   </footer>
   <dialog id="reading-card" aria-labelledby="card-title">
     <div class="card-sheet">
-      <div class="card-top"><div><div class="folio-label">街の図書館 ／ 閲覧記録</div><h2 id="card-title">読書カード</h2></div><form method="dialog"><button class="book-close card-close" type="submit"><span aria-hidden="true">×</span> 閉じる</button></form></div>
+      <div class="card-top"><div><div class="folio-label">海辺の読書 ／ 閲覧記録</div><h2 id="card-title">読書カード</h2></div><form method="dialog"><button class="book-close card-close" type="submit"><span aria-hidden="true">×</span> 閉じる</button></form></div>
       <div class="card-score">
         <span id="card-percent">割合を取得中</span>
         <p id="card-count"></p>
@@ -97,6 +91,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=7"></script>
+  <script type="module" src="./library.js?v=8"></script>
 </body>
 </html>

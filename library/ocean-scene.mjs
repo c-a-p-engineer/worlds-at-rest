@@ -1,0 +1,115 @@
+const clamp = (v,a=0,b=1) => Math.max(a,Math.min(b,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+const rgb=(a,b,t)=>`rgb(${a.map((x,i)=>Math.round(mix(x,b[i],t))).join(',')})`;
+const smooth=(a,b,t)=>{const x=clamp((t-a)/(b-a));return x*x*(3-2*x);};
+function random(seed){
+  let s=seed>>>0;
+  return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+}
+export function skyAt(date=new Date(),hourOverride=null){
+  const hour=typeof hourOverride==='number'&&Number.isFinite(hourOverride)?((hourOverride%24)+24)%24
+    :date.getHours()+date.getMinutes()/60+date.getSeconds()/3600;
+  const altitude=Math.sin((hour-6)*Math.PI/12);
+  return {hour,day:smooth(-.21,.3,altitude),night:1-smooth(-.34,.01,altitude),warm:1-smooth(.03,.42,Math.abs(altitude)),sun:clamp(altitude),moon:clamp(-altitude)};
+}
+export function initOceanScene(canvas,{hourOverride=null}={}){
+  const c=canvas.getContext('2d',{alpha:false});
+  if(!c)return {destroy(){},render(){}};
+  const media=globalThis.matchMedia('(prefers-reduced-motion: reduce)');
+  const rng=random(7118);
+  const stars=Array.from({length:64},()=>[rng(), rng()*.36, .35+rng()*1.1, .25+rng()*.65]);
+  const flecks=Array.from({length:120},()=>[rng(),rng(),rng()]);
+  let W=1,H=1,raf=0,dead=false,epoch=null,painted=-1;
+  const path=(points)=>{c.beginPath();for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)c.lineTo(x*W,y*H);else c.moveTo(x*W,y*H);}c.closePath();};
+  const horizon=.43;
+  function render(now=performance.now()){
+    const sky=skyAt(new Date(),hourOverride);
+    const {day,night,warm}=sky;
+    const t=media.matches?0:(now-(epoch??=now))/1000;
+    const g=c.createLinearGradient(0,0,0,H*horizon);
+    g.addColorStop(0,rgb([11,24,54],[87,168,212],day));
+    g.addColorStop(.72,rgb([39,57,92],[169,217,230],day));
+    g.addColorStop(1,rgb([65,89,114],[249,191+Math.round((1-warm)*30),174+Math.round((1-warm)*33)],day));
+    c.fillStyle=g;c.fillRect(0,0,W,H*horizon+1);
+    if(night>.02){
+      for(const [x,y,s,a] of stars){c.globalAlpha=night*a;c.fillStyle='#e2efff';c.beginPath();c.arc(x*W,y*H,s,0,Math.PI*2);c.fill();}
+      c.globalAlpha=1;
+    }
+    const lightX=W*mix(.17,.83,clamp((sky.hour-6)/12));
+    const isSun=sky.hour>=6&&sky.hour<18;
+    const cx=isSun?lightX:W*mix(.79,.27,((sky.hour+6)%24)/12);
+    const cy=H*(horizon-.035-(isSun?sky.sun:sky.moon)*.32);
+    const glow=c.createRadialGradient(cx,cy,2,cx,cy,Math.min(W,H)*(isSun?.35:.19));
+    glow.addColorStop(0,isSun?`rgba(255,198,130,${.28+.27*warm})`:'rgba(203,225,252,.24)');
+    glow.addColorStop(1,'rgba(198,220,254,0)');
+    c.fillStyle=glow;c.fillRect(0,0,W,H*horizon);
+    c.fillStyle=isSun?'#fff4ce':'#e2edfb';c.beginPath();c.arc(cx,cy,Math.min(W,H)*(isSun?.024:.017),0,2*Math.PI);c.fill();
+    // Painted streaks, not hard geometric cloud cards.
+    for(let i=0;i<4;i++){
+      const x=((.23+i*.27+t*(.0019+i*.00027))%1.35-.10)*W;
+      const y=(.10+i*.053)*H;
+      const cloud=c.createRadialGradient(x,y,0,x,y,W*.20);
+      cloud.addColorStop(0,`rgba(242,238,229,${.11+.20*day})`);cloud.addColorStop(1,'rgba(242,238,229,0)');
+      c.save();c.translate(0,y*.86);c.scale(1,.14);c.fillStyle=cloud;c.fillRect(x-W*.22,y-W*.22,W*.44,W*.44);c.restore();
+    }
+    const water=c.createLinearGradient(0,H*horizon,0,H*.92);
+    water.addColorStop(0,rgb([55,86,117],[113,184,200],day));
+    water.addColorStop(.18,rgb([26,69,103],[39,132,160],day));
+    water.addColorStop(1,rgb([12,39,73],[17,100,126],day));
+    c.fillStyle=water;c.fillRect(0,H*horizon,W,H*(1-horizon));
+    // Layered, slower distant wavelets, stronger motion toward the viewer.
+    for(let row=0;row<26;row++){
+      const q=(row+1)/26, spread=q*q, y=horizon+.46*spread;
+      c.lineWidth=.5+1.65*spread;
+      c.strokeStyle=`rgba(${day>.5?'194,239,232':'145,190,220'},${(.09+.22*spread)*(.66+.34*day)})`;
+      c.beginPath();
+      for(let j=-1;j<=32;j++){
+        const x=j/30;
+        const piece=Math.sin(x*(25+9*q)+t*(.62+q*.9)+row*.72)
+          +.41*Math.sin(x*56-t*.7+row*.49);
+        const yy=(y+(q*.006+.0018)*piece)*H;
+        if(j===-1||((j+row)%8===0&&row>6))c.moveTo(W*x,yy);else c.lineTo(W*x,yy);
+      }c.stroke();
+    }
+    for(let i=0;i<24;i++){
+      const z=i/24, x=cx+(Math.sin(i*32.7+t*.9)*W*.047)*z;
+      const y=H*(horizon+.27*z*z);
+      c.fillStyle=`rgba(${isSun?'255,224,163':'196,222,255'},${(.045+.16*z)*(1-z*.62)})`;
+      c.fillRect(x-W*.016*z,y,W*(.013+.058*z),.45+z*H*.004);
+    }
+    // Layered coastal bluff. Clear sightline occupies the top 72% of the screen.
+    path([[0,.82],[.11,.79],[.24,.77],[.38,.78],[.52,.83],[.67,.80],[.85,.73],[1,.71],[1,1],[0,1]]);
+    c.fillStyle=rgb([34,50,55],[112,132,93],day);c.fill();
+    path([[0,.85],[.16,.84],[.31,.83],[.46,.85],[.54,.88],[.72,.85],[.88,.78],[1,.76],[1,1],[0,1]]);
+    const grass=c.createLinearGradient(0,H*.75,0,H);
+    grass.addColorStop(0,rgb([27,58,52],[110,156,75],day));
+    grass.addColorStop(1,rgb([11,33,36],[44,92,55],day));
+    c.fillStyle=grass;c.fill();
+    for(const [x,y,s] of flecks){
+      const edge=.845-.08*smooth(.72,1,x), py=edge+y*(1-edge);
+      const dir=(s-.5)*.016+Math.sin(t*.8+x*9)*.0019;
+      c.beginPath();c.moveTo(x*W,py*H);
+      c.quadraticCurveTo((x+dir*.5)*W,(py-.009-s*.01)*H,(x+dir)*W,(py-.014-s*.026)*H);
+      c.strokeStyle=rgb([39+36*s,70+34*s,55+12*s],[80+90*s,120+56*s,54+51*s],day);
+      c.lineWidth=.7+1.3*y;c.stroke();
+    }
+  }
+  function resize(){
+    const dpr=Math.min(globalThis.devicePixelRatio||1,1.6);
+    const rect=canvas.getBoundingClientRect();
+    W=Math.max(1,rect.width);H=Math.max(1,rect.height);
+    canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+    c.setTransform(dpr,0,0,dpr,0,0);render();
+  }
+  function loop(now){
+    if(dead)return;
+    if(!document.hidden && now-painted>33){render(now);painted=now;}
+    if(!media.matches)raf=requestAnimationFrame(loop);
+  }
+  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(canvas);
+  const motionChange=()=>{cancelAnimationFrame(raf);render();if(!media.matches)raf=requestAnimationFrame(loop);};
+  media.addEventListener('change',motionChange);
+  const key=setInterval(()=>{if(media.matches&&!document.hidden)render();},30000);
+  resize();if(!media.matches)raf=requestAnimationFrame(loop);
+  return {render,destroy(){dead=true;cancelAnimationFrame(raf);clearInterval(key);resizeObserver.disconnect();media.removeEventListener('change',motionChange);}};
+}
