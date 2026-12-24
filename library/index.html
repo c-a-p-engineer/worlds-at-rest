@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
   <title>街の図書館 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=4">
+  <link rel="stylesheet" href="./library.css?v=5">
 </head>
 <body data-phase="walk">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
@@ -12,7 +12,12 @@
     <h1>街の図書館</h1>
     <p>街の音から離れて、気になる本を一冊。</p>
   </header>
-  <button id="closed-book" type="button"><span aria-hidden="true">◇</span>本を開く</button>
+  <button id="closed-book" type="button" aria-label="本を開く" title="本を開く">
+    <span class="closed-hardback" aria-hidden="true">
+      <span class="closed-pages"></span>
+      <span class="closed-board"><span class="closed-ornament">◇</span><span class="closed-title">街の図書館</span></span>
+    </span>
+  </button>
   <aside id="collection-shelf" aria-label="開いた本の小さな本棚">
     <div id="collection-books" aria-hidden="true"></div>
     <p id="collection-count">開いた本 0冊</p>

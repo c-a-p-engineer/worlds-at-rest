@@ -79,12 +79,25 @@ button{cursor:pointer;font:inherit}
   #status{display:none}.right-leaf{padding-bottom:9px}
 }
 @media(prefers-reduced-motion:reduce){#page{transition:none}}
-#closed-book{position:fixed;left:50%;top:64%;transform:translate(-50%,-50%) rotate(-7deg);min-width:132px;padding:16px 15px 20px 22px;min-height:88px;background:linear-gradient(90deg,#4d2933 1px,#9d5c51 7px,#5d3335 11px,#75463d 20px,#57313a 100%);color:#ffe0a7;text-shadow:0 1px #3e2532;border:1px solid #a57155;border-bottom:5px solid #dab17b;border-radius:5px;box-shadow:2px 5px 0 #512d38,4px 12px 16px #23132183;font-family:Georgia,'Yu Mincho',serif;font-size:12px;letter-spacing:.10em}
-#closed-book::before{content:"";position:absolute;inset:4px 5px 7px 11px;border:1px solid #c2895681;border-radius:2px;pointer-events:none}
-#closed-book span{display:block;font-size:21px;line-height:1;margin-bottom:4px}
-#closed-book:hover{filter:brightness(1.17)}
-#closed-book:focus-visible{outline:2px solid #ffe2a2;outline-offset:5px}
+/* Closed casebound book; the button itself stays a generous rectangular hit area. */
+#closed-book{position:fixed;z-index:1;left:50%;top:77%;width:clamp(88px,10vw,144px);height:clamp(133px,15vw,214px);padding:0;border:0;border-radius:11px;background:none;transform:translate(-50%,-50%);font:inherit}
+.closed-hardback{position:absolute;inset:4px 6px 11px;isolation:isolate;transform:perspective(720px) rotateX(26deg) rotateZ(-9deg);transform-origin:50% 83%;transition:filter .18s ease}
+.closed-hardback::before{content:"";position:absolute;z-index:-2;inset:11px -5px -4px 6px;border-radius:9px 7px 8px 5px;transform:translate(6px,7px);background:#201319;opacity:.7;filter:blur(8px)}
+.closed-hardback::after{content:"";position:absolute;z-index:-1;inset:8px 0 0 3px;border-radius:9px 5px 7px 7px;background:linear-gradient(100deg,#663b35,#431f2a 89%,#67413a);border:1px solid #996743;box-shadow:0 2px 2px #211318bb}
+.closed-pages,.closed-board{position:absolute;display:block}
+.closed-pages{inset:8px 4px 4px 5px;overflow:hidden;border:1px solid #a7835f;border-radius:7px 5px 5px 8px;background:repeating-linear-gradient(0deg,#b79c75 0 1px,#ede0bf 1px 2px,#dec9a1 2px 3px);box-shadow:inset -2px -1px 2px #9a765478}
+.closed-pages::after{content:"";position:absolute;right:0;top:0;bottom:5px;width:11px;background:repeating-linear-gradient(135deg,#c3ac83 0 1px,#eee0bc 1px 2px,#d9c29e 2px 3px);box-shadow:inset -2px 0 2px #95674644}
+.closed-board{inset:0 8px 9px 0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:12px 7px 15px 15px;border:1px solid #b27a50;border-radius:8px 5px 4px 8px;color:#edd2a4;text-shadow:0 1px 1px #3b2129;background:linear-gradient(90deg,#3d232e 0%,#74454a 4%,#98605a 8%,#6b3b40 12%,#4c2d36 15%,#744953 22%,#794551 49%,#64383f 100%);box-shadow:inset 0 0 0 2px #38223277,1px 2px 1px #5b372fcc,0 5px 4px #2f1a2549}
+.closed-board::before{content:"";position:absolute;inset:7px 5px 7px 19%;border:1px solid #d2a36970;border-radius:3px;box-shadow:inset 0 0 0 2px #53344140;pointer-events:none}
+.closed-board::after{content:"";position:absolute;left:0;width:13%;top:16%;bottom:12%;opacity:.68;background:repeating-linear-gradient(180deg,transparent 0 14%,#b58b62 14% 15%,#452834 15% 16%,transparent 16% 28%);pointer-events:none}
+.closed-ornament{font:clamp(18px,2.4vw,31px)/1 Georgia,serif;color:#e4b77e}
+.closed-title{font:600 clamp(8px,1vw,11px)/1.35 Georgia,'Yu Mincho','Hiragino Mincho ProN',serif;white-space:nowrap;letter-spacing:.04em}
+#closed-book:hover .closed-hardback{filter:brightness(1.12)}
+#closed-book:focus-visible{outline:2px solid #ffe2a2;outline-offset:4px}
 body[data-phase="read"] #closed-book{visibility:hidden}
+@media(max-height:520px){#closed-book{top:72%;width:75px;height:min(100px,23dvh)}}
+@media(max-width:375px) and (max-height:650px){#closed-book{top:70.6%;width:57px;height:87px}.closed-board{gap:5px;padding:7px 4px 8px 9px}.closed-ornament{font-size:16px}.closed-title{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.closed-hardback{transition:none}}
 #title{max-height:80%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 /* Keep the sheet, not its text content, in control of the spread height. */
 .spread{grid-template-rows:minmax(0,1fr)}
