@@ -270,6 +270,24 @@ async function updateStatistics() {
   updateCard();
 }
 
+// Random shelf must offer something to learn beyond a title and a label.
+function randomIntro(raw) {
+  const parts=raw.replace(/\u00a0/g,' ').trim().match(/[^。！？]+(?:[。！？]+|$)/gu)||[];
+  const normalize=s=>s.replace(/[（(][^）)]*[）)]/gu,'').replace(/\s/gu,'');
+  const full=[];
+  for(const part of parts){
+    const line=part.trim();
+    if(!/[。！？]$/u.test(line) || /^目次[。！？]?$/u.test(line)) continue;
+    full.push(line);
+    if(full.length===3)break;
+  }
+  const lead=normalize(full[0]||'');
+  const hasDetail=full.slice(1).some(line=>normalize(line).length>=22)
+    || (lead.length>=75 && !/^[^、。]{1,32}は、?日本の(?:小説家|作家|詩人|政治家|学者|俳優)で(?:ある|す)。$/u.test(lead));
+  if(!hasDetail)return '';
+  return full.join('\n');
+}
+
 async function fillRandom() {
   if (category!=='all' || randomBusy || randomBuffer.length >= 3 || Date.now() < randomRetryAt) return;
   randomBusy = true;
@@ -278,13 +296,13 @@ async function fillRandom() {
   try {
     const query = await wikiQuery({
       generator:'random', grnnamespace:'0', grnlimit:'6', grnfilterredir:'nonredirects',
-      prop:'extracts|pageprops', exintro:'1', explaintext:'1', exchars:'350', exlimit:'max', ppprop:'disambiguation',
+      prop:'extracts|pageprops', exintro:'1', explaintext:'1', exchars:'520', exlimit:'max', ppprop:'disambiguation',
     });
     for (const item of query.pages ?? []) {
       if (item.ns!==0 || item.missing || item.pageprops?.disambiguation!==undefined ||
           typeof item.title!=='string' || typeof item.extract!=='string') continue;
-      const name = titleKey(item.title), excerpt = item.extract.trim();
-      if (!name || excerpt.length<35 || known.has(name)) continue;
+      const name = titleKey(item.title), excerpt = randomIntro(item.extract);
+      if (!name || !excerpt || known.has(name)) continue;
       known.add(name);
       randomBuffer.push([item.title, '偶然の棚', item.title, excerpt]);
     }
@@ -484,7 +502,7 @@ function closeBook() {
 }
 
 function request(text){worker??=new Worker('./voice.mjs',{type:'module'});worker.onmessage=e=>{const p=pending.get(e.data.id);if(!p)return;pending.delete(e.data.id);clearTimeout(p.timer);e.data.error?p.reject(new Error(e.data.error)):p.resolve(e.data)};worker.onerror=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error('voice worker unavailable'))}pending.clear();worker.terminate();worker=null};return new Promise((resolve,reject)=>{const id=++job,timer=setTimeout(()=>{pending.delete(id);reject(new Error('voice timeout'));if(!pending.size){worker?.terminate();worker=null}},26000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,text})})}
-const waitAfterVoice=5;
+const waitAfterVoice=3;
 let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
 let nativeUtterance=null, nativeStarted=false, cancelSegment=null;
 function prepareReading(title,text) {
