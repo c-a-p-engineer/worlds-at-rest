@@ -114,21 +114,34 @@ function loadHistory() {
 
 function recordOpened(title, wiki) {
   const key = titleKey(wiki);
-  history.set(key, { title, wiki, time: Date.now() });
+  history.set(key, { title, wiki, time: Date.now(), finished: history.get(key)?.finished===true });
+  saveHistory();
+  updateCard();
+}
+
+function saveHistory() {
   if (storageAvailable) {
     try { localStorage.setItem(storageKey, JSON.stringify([...history.values()])); }
     catch { storageAvailable = false; }
   }
-  updateCard();
 }
+function markCurrentFinished(){
+  if(state!=='read'||!current)return;
+  const item=history.get(titleKey(current[2]));
+  if(item&&item.finished!==true){item.finished=true;saveHistory();updateCard();}
+  updateCurrentProgress();
+}
+const completedExcerpts=()=>[...history.values()].filter(item=>item.finished===true).length;
+const aggregateFraction=n=>stats.total===null?null:jaPercent.format(Math.min(1,n/stats.total));
 
 function updateCard(renderRows = card.open) {
-  const n = history.size;
-  const total = stats.total;
-  $('progress-chip').textContent = total === null ? jaNumber.format(n)+'記事' : jaPercent.format(n/total);
-  $('card-percent').textContent = total === null ? (stats.loading ? '割合を取得中' : '割合を取得できません') : jaPercent.format(n/total);
-  $('card-count').textContent = (total === null ? jaNumber.format(n)+' 記事を開きました' :
-    jaNumber.format(n)+' / 約 '+jaNumber.format(total)+' 記事を開きました');
+  const n=history.size, done=completedExcerpts(), fraction=aggregateFraction(done);
+  $('progress-chip').textContent=jaNumber.format(done)+' 冊';
+  $('reading-total').textContent=`抜粋を読了 ${jaNumber.format(done)} 冊${fraction===null?'':` ／ 全記事の ${fraction}`}`;
+  $('card-percent').textContent=jaNumber.format(done)+' 冊 読了';
+  $('card-count').textContent=fraction===null
+    ? (stats.loading?'全記事に占める割合を取得中':'全記事に占める割合を取得できません')
+    : `日本語版ウィキペディア全 ${jaNumber.format(stats.total)} 記事の ${fraction}`;
   $('card-storage').hidden = storageAvailable;
   $('card-empty').hidden = n > 0;
   if (!renderRows) return;
@@ -143,7 +156,11 @@ function updateCard(renderRows = card.open) {
     const date = new Date(item.time);
     time.dateTime = date.toISOString();
     time.textContent = jaDate.format(date);
-    li.append(link,time);
+    li.append(link);
+    if(item.finished===true){
+      const done=document.createElement('span');done.className='reading-done';done.textContent='✓ 抜粋読了';li.append(done);
+    }
+    li.append(time);
     list.append(li);
   }
 }
@@ -304,7 +321,7 @@ function setState(s) {
   page.classList.toggle('open',s==='read');
   page.inert=s!=='read';
   if(s==='read' && openingByKeyboard) $('title').focus({preventScroll:true});
-  if(s!=='read')return;
+  if(s!=='read'){updateCurrentProgress();return;}
   shown++;
   const [title,shelf,wiki,excerpt,theme]=current;
   $('book-emblem').textContent=catalog[theme]?.mark||'◇';
@@ -316,6 +333,7 @@ function setState(s) {
   $('source').href=wikiRoot+encodeURIComponent(wiki);
   $('book-copy').scrollTop=0;
   recordOpened(title,wiki);
+  updateCurrentProgress();
   void showPhoto(wiki);
   if(audioReady&&audible&&!unitPause()) void speak();
   else if(audible&&!audioStarting)describe('本文を表示中 ／ 再生ボタンで朗読を始められます');
@@ -416,6 +434,30 @@ function highlight(segment) {
       viewport.scrollTop+=Math.max(box.y-sc.y-sc.height*.23,box.bottom-sc.bottom+9);
   }
 }
+function updateCurrentProgress(){
+  const summary=$('card-current');
+  summary.hidden=state!=='read'||!current;
+  if(summary.hidden)return;
+  const done=history.get(titleKey(current[2]))?.finished===true;
+  const total=Math.max(0,speechPlan.length-1);
+  let label='抜粋の表示位置 0%';
+  if(done)label='抜粋 100% 読了';
+  else if(audioReady&&audible&&!narrationFailed&&total>0){
+    const pct=Math.min(99,Math.floor(Math.max(0,speechCursor-1)*100/total));
+    label=`抜粋の朗読 ${pct}%`;
+  }else{
+    const copy=$('book-copy'), pane=copy.getBoundingClientRect(), excerpt=$('excerpt').getBoundingClientRect();
+    const pct=copy.scrollTop===0?0:Math.min(99,Math.floor(Math.max(0,pane.bottom-excerpt.top)*100/Math.max(1,excerpt.height)));
+    label=`抜粋の表示位置 ${pct}%`;
+  }
+  if($('book-reading-progress').textContent!==label)$('book-reading-progress').textContent=label;
+  const line=`『${current[0]}』：${label}`;
+  if(summary.textContent!==line)summary.textContent=line;
+  const button=$('mark-read');
+  button.setAttribute('aria-disabled',String(done));
+  const buttonLabel=done?'✓ 読了済み':'✓ 読み終えた';
+  if(button.textContent!==buttonLabel)button.textContent=buttonLabel;
+}
 function updateTimer() {
   const text=hold?'開いたまま ／ 自動で閉じません':unitPause()?'カウント停止中':
     narrationFailed?'朗読の再試行待ち':speechAlive?'朗読が終わると次の本へ':advanceOnReady?'次の本を開きます':Math.ceil(secondsLeft)+' 秒で閉じます';
@@ -469,6 +511,8 @@ async function speak() {
       break;
     }
     speechCursor++;
+    if(speechCursor===speechPlan.length&&speechPlan.length>1)markCurrentFinished();
+    else updateCurrentProgress();
   }
   if(!stillReading(key))return;
   speechAlive=false;
@@ -508,7 +552,7 @@ function activateNarration(){
   // Unlock in the user gesture itself (required by mobile autoplay policies).
   try{actx??=new (window.AudioContext||window.webkitAudioContext)();resume=actx.resume();}catch{}
   Promise.resolve(resume).catch(()=>{}).finally(()=>{
-    audioStarting=false;audioReady=true;syncAudioButton();
+    audioStarting=false;audioReady=true;syncAudioButton();updateCurrentProgress();
     if(audible && state==='read' && !unitPause())void speak();
   });
 }
@@ -520,7 +564,7 @@ function beginReading(withNarration) {
   $('reading-controls').hidden=false;
   setState('read');
   requestAnimationFrame(()=>{if(state==='read')$('title').focus({preventScroll:true});});
-  void updateStatistics();
+  if(!stats.loading&&stats.total===null)void updateStatistics();
   void fillRandom();
 }
 $('welcome-listen').onclick=()=>beginReading(true);
@@ -564,28 +608,23 @@ $('closed-book').onclick=()=>{
   if(state==='close'){next();$('title').focus({preventScroll:true});}
 };
 $('close').onclick=closeBook;
-$('share-reading').onclick=()=>{
-  if(state!=='read'||!current)return;
-  const total=speechPlan.length-1;
-  let position='';
-  if(total>0){
-    const active=speechPlan.findIndex(segment=>segment.el===activeSentence);
-    const completed=Math.max(0,speechCursor-1);
-    if(completed>=total)position=`抜粋の全${total}文を聴きました。`;
-    else if(active>0)position=`抜粋の${total}文中、${active}文目${unitPause()?'で一時停止中':'を朗読中'}。`;
-    else if(completed>0)position=`抜粋の${total}文中、${completed}文目まで聴きました。`;
-    else{
-      const pane=$('book-copy').getBoundingClientRect();
-      const visible=speechPlan.findLastIndex((segment,index)=>index>0&&
-        Array.from(segment.el.getClientRects()).some(line=>line.bottom>pane.top&&line.top<pane.bottom));
-      position=visible>0?`抜粋の${total}文中、${visible}文目まで表示中。`:'抜粋を開きました。';
-    }
-  }
+function shareToX(text){
   const intent=new URL('https://twitter.com/intent/tweet');
-  intent.searchParams.set('text',`海を望む読書席で『${current[0]}』を読書中。${position}`);
+  intent.searchParams.set('text',text);
   intent.searchParams.set('url',new URL('./',location.href).href);
   window.open(intent.href,'_blank','noopener,noreferrer');
+}
+$('share-reading').onclick=()=>{
+  if(state!=='read'||!current)return;
+  const chars=Array.from(current[0].replace(/\s+/gu,' ').trim());
+  const title=chars.length>80?chars.slice(0,79).join('')+'…':chars.join('');
+  shareToX(`『${title}』を読書中。`);
 };
+$('share-card').onclick=()=>{
+  const n=completedExcerpts(), fraction=aggregateFraction(n);
+  shareToX(`海を望む読書席で、抜粋を${jaNumber.format(n)}冊読みました。${fraction===null?'':`日本語版ウィキペディア全記事の${fraction}。`}`);
+};
+$('mark-read').onclick=markCurrentFinished;
 
 $('hold-book').onclick=()=>{
   hold=!hold;$('hold-book').setAttribute('aria-pressed',String(hold));
@@ -599,6 +638,7 @@ $('full').onclick=()=>{
 };
 $('card-button').onclick=()=>{
   if(card.open)return;
+  updateCurrentProgress();
   updateCard(true);
   card.showModal();
   syncPlayback();
@@ -608,7 +648,7 @@ document.addEventListener('keydown',(event)=>{
   if(event.key==='Escape'&&!card.open&&!event.defaultPrevented&&state==='read')closeBook();
 });
 $('book-copy').addEventListener('scroll',()=>{
-  if(state==='read'&&!speechAlive){secondsLeft=Math.max(secondsLeft,8);updateTimer();}
+  if(state==='read'&&!speechAlive){secondsLeft=Math.max(secondsLeft,8);updateTimer();updateCurrentProgress();}
 },{passive:true});
 
 function frame(now){
@@ -622,4 +662,6 @@ function frame(now){
   if(state==='read')updateTimer();
   requestAnimationFrame(frame);
 }
+updateCard();
+void updateStatistics();
 requestAnimationFrame(frame);

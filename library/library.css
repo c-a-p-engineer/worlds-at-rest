@@ -294,3 +294,13 @@ body[data-phase="welcome"] #closed-book{visibility:hidden}
 .welcome-start:focus-visible,.welcome-text:focus-visible{outline:3px solid #834722;outline-offset:3px}
 @media(max-width:680px){#reading-welcome{top:52%}}
 @media(max-height:415px){#reading-welcome{top:59%;padding-block:13px}.welcome-start{min-height:48px}#reading-welcome p{margin-bottom:10px}}
+
+/* Excerpt progress: paper-toned inline controls, no extra overlay. */
+#reading-total{display:block;color:#fff4df;font-size:12px;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+#book-reading-progress{font-weight:750;white-space:nowrap;color:#603b35}
+#card-count,#card-current{color:#503c31;font-size:12px;line-height:1.6;margin:5px 0}
+#card-current{font-weight:700;overflow-wrap:anywhere}
+.book-action{min-height:37px;margin:0 0 9px;padding:3px 9px;border:1px solid #a57b65;border-radius:5px;background:#fff3d969;color:#553a29;font-size:12px;font-weight:700}
+.book-action:hover{background:#f5d5a4}.book-action[aria-disabled=true]{opacity:.7;cursor:default}.book-action:focus-visible{outline:2px solid #a54e26;outline-offset:2px}
+.reading-done{margin-inline-end:5px;color:#5b4c36;font-size:10px;font-weight:700;white-space:nowrap}
+@media(pointer:coarse){.book-action{min-height:44px}}
