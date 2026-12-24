@@ -69,7 +69,7 @@ let storageAvailable = true;
 let history = loadHistory();
 let pictureCheck = null;
 
-let last = performance.now(), since = 0, state = 'init';
+let last = performance.now(), since = 0, state = 'welcome';
 let paused = false, audible = true, audioReady = false, audioStarting = false, actx, worker, pending = new Map(), job = 0, token = 0;
 let source, speechAlive = false, narrationFailed = false, shown = 0;
 let advanceOnReady=false;
@@ -512,6 +512,19 @@ function activateNarration(){
     if(audible && state==='read' && !unitPause())void speak();
   });
 }
+function beginReading(withNarration) {
+  if(state!=='welcome')return;
+  // Start AudioContext synchronously in this click, before an async boundary.
+  if(withNarration)activateNarration();
+  $('reading-welcome').hidden=true;
+  $('reading-controls').hidden=false;
+  setState('read');
+  requestAnimationFrame(()=>{if(state==='read')$('title').focus({preventScroll:true});});
+  void updateStatistics();
+  void fillRandom();
+}
+$('welcome-listen').onclick=()=>beginReading(true);
+$('welcome-silent').onclick=()=>beginReading(false);
 $('listen').onclick=()=>{
   if(!audioReady){activateNarration();return;}
   if(!paused&&narrationFailed){
@@ -544,11 +557,10 @@ voiceChoice.onchange=()=>{
   }else if(state==='read')updateTimer();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&advanceOnReady)syncPlayback();});
-$('next').onclick=()=>{activateNarration();next();};
+$('next').onclick=next;
 $('category').value=category;
-$('category').onchange=event=>{activateNarration();changeShelf(event.target.value);};
+$('category').onchange=event=>{changeShelf(event.target.value);};
 $('closed-book').onclick=()=>{
-  activateNarration();
   if(state==='close'){next();$('title').focus({preventScroll:true});}
 };
 $('close').onclick=closeBook;
@@ -576,12 +588,9 @@ $('book-copy').addEventListener('scroll',()=>{
   if(state==='read'&&!speechAlive){secondsLeft=Math.max(secondsLeft,8);updateTimer();}
 },{passive:true});
 
-setState('read');
-void updateStatistics();
-void fillRandom();
 function frame(now){
   const dt=Math.max(0,Math.min(.15,(now-last)/1000));last=now;
-  if(!unitPause()&&!document.hidden){
+  if(state!=='welcome'&&!unitPause()&&!document.hidden){
     since+=dt;
     if(state==='read'&&advanceOnReady&&!hold){next();}
     else if(state==='read'&&!hold&&!speechAlive&&!narrationFailed){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}

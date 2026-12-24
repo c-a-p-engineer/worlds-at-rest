@@ -3,15 +3,24 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
   <meta name="description" content="草原の高台で海を眺めながら、ウィキペディアの本を読んだり、朗読を聴いたり。"><title>海を望む読書席 | Worlds at Rest</title>
-  <link rel="stylesheet" href="./library.css?v=12">
+  <link rel="stylesheet" href="./library.css?v=13">
 </head>
-<body data-phase="read">
+<body data-phase="welcome">
   <canvas id="scene" aria-hidden="true"></canvas><div class="veil" aria-hidden="true"></div>
   <header class="site-head">
     <div class="eyebrow">WORLDS AT REST ／ 静かな世界</div>
     <h1>海を望む読書席</h1>
     <p>潮風を感じながら、気になる本を一冊。</p>
   </header>
+  <section id="reading-welcome" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">本を読む？</h2>
+    <p>海を眺めながら、一冊ずつ。</p>
+    <button id="welcome-listen" class="welcome-start" type="button" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg>
+      朗読をはじめる
+    </button>
+    <button id="welcome-silent" class="welcome-text" type="button">音なしで読む</button>
+  </section>
   <button id="closed-book" type="button" aria-label="本を開く" title="本を開く">
     <span class="closed-hardback" aria-hidden="true">
       <span class="closed-pages"></span>
@@ -57,7 +66,7 @@
       </section>
     </div>
   </article>
-  <footer>
+  <footer id="reading-controls" hidden>
     <div class="controls">
       <button id="listen" class="control primary transport" type="button" aria-label="朗読を開始" title="朗読を開始">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="play-mark" d="M8 5l11 7-11 7z"/><path class="pause-mark" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
@@ -94,6 +103,6 @@
       <a class="card-source" href="https://ja.wikipedia.org/wiki/Special:Statistics" target="_blank" rel="noopener noreferrer">記事総数の出典 ↗</a>
     </div>
   </dialog>
-  <script type="module" src="./library.js?v=12"></script>
+  <script type="module" src="./library.js?v=13"></script>
 </body>
 </html>
