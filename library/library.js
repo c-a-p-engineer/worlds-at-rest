@@ -138,6 +138,8 @@ function updateCard(renderRows = card.open) {
   const n=history.size, done=completedExcerpts(), fraction=aggregateFraction(done);
   $('progress-chip').textContent=jaNumber.format(done)+' 冊';
   $('reading-total').textContent=`抜粋を読了 ${jaNumber.format(done)} 冊${fraction===null?'':` ／ 全記事の ${fraction}`}`;
+  const bottomFraction=fraction===null?(stats.loading?'割合を取得中':'割合を取得できません'):`Wikipedia全体の ${fraction}`;
+  $('reading-total-bottom').textContent=`読了 ${jaNumber.format(done)}冊 ／ ${bottomFraction}`;
   $('card-percent').textContent=jaNumber.format(done)+' 冊 読了';
   $('card-count').textContent=fraction===null
     ? (stats.loading?'全記事に占める割合を取得中':'全記事に占める割合を取得できません')
@@ -561,7 +563,6 @@ function beginReading(withNarration) {
   // Start AudioContext synchronously in this click, before an async boundary.
   if(withNarration)activateNarration();
   $('reading-welcome').hidden=true;
-  $('reading-controls').hidden=false;
   setState('read');
   requestAnimationFrame(()=>{if(state==='read')$('title').focus({preventScroll:true});});
   if(!stats.loading&&stats.total===null)void updateStatistics();
@@ -614,16 +615,18 @@ function shareToX(text){
   intent.searchParams.set('url',new URL('./',location.href).href);
   window.open(intent.href,'_blank','noopener,noreferrer');
 }
-$('share-reading').onclick=()=>{
-  if(state!=='read'||!current)return;
-  const chars=Array.from(current[0].replace(/\s+/gu,' ').trim());
-  const title=chars.length>80?chars.slice(0,79).join('')+'…':chars.join('');
-  shareToX(`『${title}』を読書中。`);
-};
-$('share-card').onclick=()=>{
+function shareReading(){
   const n=completedExcerpts(), fraction=aggregateFraction(n);
-  shareToX(`海を望む読書席で、抜粋を${jaNumber.format(n)}冊読みました。${fraction===null?'':`日本語版ウィキペディア全記事の${fraction}。`}`);
-};
+  let currentBook='';
+  if(state==='read'&&current){
+    const chars=Array.from(current[0].replace(/\s+/gu,' ').trim());
+    const title=chars.length>60?chars.slice(0,59).join('')+'…':chars.join('');
+    currentBook=`『${title}』を読書中。`;
+  }
+  const ratio=fraction===null?'':`日本語版Wikipedia全記事の${fraction}。`;
+  shareToX(`${currentBook}海を望む読書席で、抜粋を${jaNumber.format(n)}冊読了。${ratio}`);
+}
+for(const id of ['share-reading','share-bottom','share-card'])$(id).onclick=shareReading;
 $('mark-read').onclick=markCurrentFinished;
 
 $('hold-book').onclick=()=>{
@@ -662,6 +665,14 @@ function frame(now){
   if(state==='read')updateTimer();
   requestAnimationFrame(frame);
 }
+const bottomPanel=$('reading-controls');
+function reserveBottomPanel(){
+  const occupied=Math.ceil(window.innerHeight-bottomPanel.getBoundingClientRect().top);
+  document.body.style.setProperty('--reading-footer-space',occupied+'px');
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(reserveBottomPanel).observe(bottomPanel);
+window.addEventListener('resize',reserveBottomPanel,{passive:true});
+reserveBottomPanel();
 updateCard();
 void updateStatistics();
 requestAnimationFrame(frame);

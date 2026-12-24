@@ -304,3 +304,29 @@ body[data-phase="welcome"] #closed-book{visibility:hidden}
 .book-action:hover{background:#f5d5a4}.book-action[aria-disabled=true]{opacity:.7;cursor:default}.book-action:focus-visible{outline:2px solid #a54e26;outline-offset:2px}
 .reading-done{margin-inline-end:5px;color:#5b4c36;font-size:10px;font-weight:700;white-space:nowrap}
 @media(pointer:coarse){.book-action{min-height:44px}}
+
+/* Persistent reading totals and share entry point. */
+#reading-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;row-gap:5px}
+.reading-summary{grid-column:1/-1;justify-self:start;max-width:100%;display:flex;align-items:center;gap:7px;padding:2px 3px 2px 9px;border:1px solid #ead3a970;border-radius:12px;color:#fff4df;background:#132d2bf5;font-size:12px}
+#reading-total-bottom{font-variant-numeric:tabular-nums;line-height:1.35}
+.summary-share{min-height:36px;padding:4px 9px;flex:none}
+body[data-phase="welcome"] #reading-controls .controls,body[data-phase="welcome"] #status{display:none}
+@media(max-width:680px){#reading-controls{grid-template-columns:minmax(0,1fr);row-gap:4px}.reading-summary{font-size:11px}#status{justify-self:start}}
+@media(max-height:520px){#reading-controls #status{display:none}.summary-share{min-height:33px}}
+@media(pointer:coarse){.summary-share{min-height:44px}}
+/* Reserve room for the fixed bottom panel, including when controls wrap. */
+@media(min-width:681px){
+  #page{top:min(58%,calc(100dvh - var(--reading-footer-space,120px) - min(29.7dvh,281px) - 12px))}
+}
+@media(min-width:681px) and (max-height:540px){
+  #page{top:min(49%,calc(100dvh - var(--reading-footer-space,100px) - min(28.7dvh,159px) - 12px))}
+}
+@media(max-width:680px){
+  #page,#page.open{top:min(clamp(115px,43dvh,365px),calc(100dvh - var(--reading-footer-space,145px) - min(35dvh,345px) - 12px))}
+}
+@media(max-width:375px) and (min-height:541px){
+  #page,#page.open{top:min(36.5dvh,calc(100dvh - var(--reading-footer-space,194px) - 39dvh - 12px))}
+}
+@media(max-width:680px) and (max-height:540px){
+  #page,#page.open{top:min(21dvh,calc(100dvh - var(--reading-footer-space,126px) - 49dvh - 8px))}
+}
