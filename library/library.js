@@ -39,7 +39,6 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
 initOceanScene(canvas);
 const motion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const synth = window.speechSynthesis;
 const apiRoot = 'https://ja.wikipedia.org/w/api.php';
 const wikiRoot = 'https://ja.wikipedia.org/wiki/';
 const storageKey = 'worlds-at-rest.library-card.v1';
@@ -57,27 +56,8 @@ let pictureCheck = null;
 
 let last = performance.now(), since = 0, state = 'init';
 let paused = false, audible = true, audioReady = false, audioStarting = false, actx, worker, pending = new Map(), job = 0, token = 0;
-let source, speechAlive = false, engine = '', shown = 0;
-const narrationChoiceKey='worlds-at-rest.library.narration.v1';
-let narrationChoice='chibi:mio', advanceOnReady=false;
-try { narrationChoice=localStorage.getItem(narrationChoiceKey)||narrationChoice; } catch {}
-const nativeVoices=()=> (synth?.getVoices()||[]).filter(v=>/^ja(?:[-_]|$)/i.test(v.lang));
-function selectedNativeVoice() {
-  const list=nativeVoices();
-  if(!narrationChoice.startsWith('native:')) return list[0];
-  return list.find(v=>v.voiceURI===narrationChoice.slice(7));
-}
-function renderVoiceChoices() {
-  const voices=$('voice-choice');
-  const items=[['chibi:mio','mio（chibi-tts）']];
-  if(window.speechSynthesis)items.push(['native:auto','端末の日本語音声（自動）']);
-  for(const v of new Map(nativeVoices().filter(v=>v.voiceURI).map(v=>[v.voiceURI,v])).values())items.push(['native:'+v.voiceURI,v.name+'（端末）']);
-  if(!items.some(([id])=>id===narrationChoice)&&narrationChoice.startsWith('native:')) {
-    items.push([narrationChoice,'前回選んだ音声（現在利用できません）']);
-  }
-  voices.replaceChildren(...items.map(([id,label])=>new Option(label,id)));
-  voices.value=narrationChoice;
-}
+let source, speechAlive = false, narrationFailed = false, shown = 0;
+let advanceOnReady=false;
 let randomBusy = false, randomRetryAt = 0;
 const shuffle = (id) => allBooks.filter((book)=>id==='all'||book[4]===id).map((book)=>[book,Math.random()]).sort((a,b)=>a[1]-b[1]).map(item=>item[0]);
 let category='all';
@@ -326,8 +306,7 @@ function stop() {
     pending.clear();worker?.terminate();worker=null;
   }
   if(source){source.onended=null;try{source.stop()}catch{}source=null;}
-  cancelSegment?.();cancelSegment=null;nativeUtterance=null;nativeStarted=false;
-  synth?.cancel();highlight(null);
+  cancelSegment?.();cancelSegment=null;highlight(null);
 }
 function next() {
   stop();
@@ -386,7 +365,7 @@ function request(text){
   });
 }
 let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
-let nativeUtterance=null, nativeStarted=false, cancelSegment=null;
+let cancelSegment=null;
 function prepareReading(title,text) {
   const target=$('excerpt');
   const pieces=text.match(/[^。！？!?\n]+(?:[。！？!?]+[」』】）”’]*)?|[。！？!?\n]+/gu)||[text];
@@ -417,7 +396,7 @@ function highlight(segment) {
 }
 function updateTimer() {
   const text=hold?'開いたまま ／ 自動で閉じません':unitPause()?'カウント停止中':
-    speechAlive?'朗読が終わると次の本へ':advanceOnReady?'次の本を開きます':Math.ceil(secondsLeft)+' 秒で閉じます';
+    narrationFailed?'朗読の再試行待ち':speechAlive?'朗読が終わると次の本へ':advanceOnReady?'次の本を開きます':Math.ceil(secondsLeft)+' 秒で閉じます';
   if(oldTimerText!==text){$('book-timer').textContent=text;oldTimerText=text;}
 }
 function stillReading(key) { return key===token && state==='read' && audible; }
@@ -443,69 +422,27 @@ async function playChibi(segment,key) {
     };
     try {
       clip.start();
-      engine='chibi';highlight(segment);describe('chibi-tts（mio） ／ 朗読中');
+      highlight(segment);describe('mio ／ 朗読中');
     }catch(error){source=null;cancelSegment=null;reject(error);}
   });
 }
-function playNative(segment,key) {
-  const voice=selectedNativeVoice()||(narrationChoice==='native:auto'?null:!narrationChoice.startsWith('native:')?nativeVoices()[0]:null);
-  if(!voice||!stillReading(key)||unitPause())return Promise.resolve(false);
-  return new Promise(resolve=>{
-    const u=new SpeechSynthesisUtterance(segment.text);
-    nativeUtterance=u;nativeStarted=false;
-    let settled=false;
-    const finish=(ok)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(startTimeout);clearTimeout(endTimeout);
-      u.onstart=u.onend=u.onerror=null;
-      if(nativeUtterance===u){nativeUtterance=null;nativeStarted=false;cancelSegment=null;highlight(null);}
-      resolve(ok && stillReading(key));
-    };
-    let endTimeout;
-    const startTimeout=setTimeout(()=>{finish(false);synth.cancel();},10000);
-    cancelSegment=()=>finish(false);
-    u.lang='ja-JP';u.voice=voice;u.rate=.87;
-    u.onstart=()=>{
-      if(!stillReading(key)){finish(false);return;}
-      clearTimeout(startTimeout);nativeStarted=true;highlight(segment);
-      // Browser engines occasionally fail to emit end. Do not expire speech while paused.
-      const watchdog=()=>{if(unitPause()){endTimeout=setTimeout(watchdog,10000);return;}finish(false);synth.cancel();};
-      endTimeout=setTimeout(watchdog,Math.max(20000,segment.text.length*330));
-      describe(voice.name+'（端末） ／ 朗読中');
-    };
-    u.onend=()=>finish(true);
-    u.onerror=()=>finish(false);
-    try{synth.resume();synth.speak(u);}catch{finish(false);}
-  });
-}
 async function speak() {
-  if(!audioReady||!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
+  if(narrationFailed||!audioReady||!audible||unitPause()||state!=='read'||speechAlive||speechCursor>=speechPlan.length)return;
   const key=++token;
-  // An explicit native voice never silently switches to a different selection.
-  if(narrationChoice.startsWith('native:')&&engine!=='none')engine='browser';
   speechAlive=true;
   updateTimer();
   while(speechCursor<speechPlan.length&&stillReading(key)&&!unitPause()){
     const segment=speechPlan[speechCursor];
     let completed=false;
-    if(engine!=='browser'&&engine!=='none'){
-      try {
-        describe('chibi-tts（mio）を準備中');
-        completed=await playChibi(segment,key);
-      } catch {
-        if(!stillReading(key))return;
-        engine='browser';
-      }
-    }
-    if(!stillReading(key))return;
-    if(!completed&&engine==='browser'&&!unitPause()) completed=await playNative(segment,key);
+    try {
+      describe('mioの音声を準備中');
+      completed=await playChibi(segment,key);
+    } catch { /* Stay on the selected voice even when loading fails. */ }
     if(!stillReading(key))return;
     if(!completed){
       if(unitPause())break;
-      engine='none';
-      secondsLeft=Math.max(secondsLeft,15);
-      describe('この音声は再生できません。音声を切り替えるか、「朗読を再試行」を押してください。');
+      narrationFailed=true;
+      describe('mioを再生できません。「朗読を再試行」を押してください。');
       syncAudioButton();
       break;
     }
@@ -525,11 +462,9 @@ async function speak() {
 function syncPlayback() {
   if(unitPause()){
     if(source) void actx?.suspend().catch(()=>{});
-    else if(nativeUtterance&&nativeStarted)synth?.pause();
     else if(speechAlive)stop();
   }else if(audible){
     void actx?.resume().catch(()=>{});
-    if(nativeUtterance&&nativeStarted)synth?.resume();
     if(state==='read'){
       if(advanceOnReady&&!hold&&!document.hidden){next();return;}
       void speak();
@@ -538,7 +473,7 @@ function syncPlayback() {
   if(state==='read') updateTimer();
 }
 function syncAudioButton() {
-  $('listen').textContent=audioReady?(audible?(engine==='none'?'朗読を再試行':'消音'):'音声オン'):'朗読を開始';
+  $('listen').textContent=audioReady?(audible?(narrationFailed?'朗読を再試行':'消音'):'音声オン'):'朗読を開始';
   $('listen').setAttribute('aria-pressed',String(audioReady&&audible));
 }
 function activateNarration(){
@@ -547,7 +482,6 @@ function activateNarration(){
   let resume;
   // Unlock in the user gesture itself (required by mobile autoplay policies).
   try{actx??=new (window.AudioContext||window.webkitAudioContext)();resume=actx.resume();}catch{}
-  synth?.getVoices();
   Promise.resolve(resume).catch(()=>{}).finally(()=>{
     audioStarting=false;audioReady=true;syncAudioButton();
     if(audible && state==='read' && !unitPause())void speak();
@@ -555,8 +489,8 @@ function activateNarration(){
 }
 $('listen').onclick=()=>{
   if(!audioReady){activateNarration();return;}
-  if(audible&&engine==='none'){
-    engine='';syncAudioButton();
+  if(audible&&narrationFailed){
+    narrationFailed=false;syncAudioButton();
     void actx?.resume().catch(()=>{});
     if(state==='read'&&!unitPause())void speak();
     return;
@@ -566,25 +500,8 @@ $('listen').onclick=()=>{
     stop();secondsLeft=Math.max(secondsLeft,10);
     if(state==='read')updateTimer();describe('消音中');return;
   }
-  if(engine==='none'||engine==='browser')engine='';
   void actx?.resume().catch(()=>{});
   if(state==='read'&&!unitPause()){if(speechCursor>=speechPlan.length)speechCursor=0;void speak();}
-};
-renderVoiceChoices();
-synth?.addEventListener?.('voiceschanged',renderVoiceChoices);
-$('voice-choice').onchange=event=>{
-  const selected=event.target.value;
-  if(!selected||selected===narrationChoice)return;
-  stop();narrationChoice=selected;engine='';syncAudioButton();
-  try { localStorage.setItem(narrationChoiceKey,selected); } catch {}
-  // The selection is independent of mute, and replaces only the current sentence.
-  if(audible){
-    if(!audioReady)activateNarration();
-    else if(state==='read'&&!unitPause()){
-      void actx?.resume().catch(()=>{});
-      void speak();
-    }
-  }
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&advanceOnReady)syncPlayback();});
 $('pause').onclick=()=>{
@@ -632,7 +549,7 @@ function frame(now){
   if(!unitPause()&&!document.hidden){
     since+=dt;
     if(state==='read'&&advanceOnReady&&!hold){next();}
-    else if(state==='read'&&!hold&&!speechAlive){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}
+    else if(state==='read'&&!hold&&!speechAlive&&!narrationFailed){secondsLeft=Math.max(0,secondsLeft-dt);if(secondsLeft===0)closeBook();}
     else if(state==='close'&&since>=reopenDelay)next();
   }
   if(state==='read')updateTimer();

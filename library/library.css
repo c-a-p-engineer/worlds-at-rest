@@ -208,7 +208,6 @@ body[data-phase="read"] #closed-book{visibility:hidden}
 @media(max-height:520px){.reading-time{margin-bottom:4px;padding-bottom:3px}}
 #title{text-wrap:balance}
 
-.voice-control select{max-width:min(180px,40vw);min-width:0;text-overflow:ellipsis}
 
 
 /* Leave a strip of water above the book and a margin of meadow around it. */
