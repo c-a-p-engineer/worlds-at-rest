@@ -564,6 +564,29 @@ $('closed-book').onclick=()=>{
   if(state==='close'){next();$('title').focus({preventScroll:true});}
 };
 $('close').onclick=closeBook;
+$('share-reading').onclick=()=>{
+  if(state!=='read'||!current)return;
+  const total=speechPlan.length-1;
+  let position='';
+  if(total>0){
+    const active=speechPlan.findIndex(segment=>segment.el===activeSentence);
+    const completed=Math.max(0,speechCursor-1);
+    if(completed>=total)position=`抜粋の全${total}文を聴きました。`;
+    else if(active>0)position=`抜粋の${total}文中、${active}文目${unitPause()?'で一時停止中':'を朗読中'}。`;
+    else if(completed>0)position=`抜粋の${total}文中、${completed}文目まで聴きました。`;
+    else{
+      const pane=$('book-copy').getBoundingClientRect();
+      const visible=speechPlan.findLastIndex((segment,index)=>index>0&&
+        Array.from(segment.el.getClientRects()).some(line=>line.bottom>pane.top&&line.top<pane.bottom));
+      position=visible>0?`抜粋の${total}文中、${visible}文目まで表示中。`:'抜粋を開きました。';
+    }
+  }
+  const intent=new URL('https://twitter.com/intent/tweet');
+  intent.searchParams.set('text',`海を望む読書席で『${current[0]}』を読書中。${position}`);
+  intent.searchParams.set('url',new URL('./',location.href).href);
+  window.open(intent.href,'_blank','noopener,noreferrer');
+};
+
 $('hold-book').onclick=()=>{
   hold=!hold;$('hold-book').setAttribute('aria-pressed',String(hold));
   if(!hold&&audible&&speechCursor===speechPlan.length&&!unitPause()&&!document.hidden){next();return;}
