@@ -6,13 +6,32 @@ function random(seed){
   let s=seed>>>0;
   return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
 }
+const LUNATION_MS=29.530588*86400000;
+// Rounded reference new moon; this is scenery, not a location-based ephemeris.
+const REFERENCE_NEW_MOON=Date.UTC(2000,0,6,18,14);
+const wrap=(x,period)=>((x%period)+period)%period;
 export function skyAt(date=new Date(),hourOverride=null){
-  const hour=typeof hourOverride==='number'&&Number.isFinite(hourOverride)?((hourOverride%24)+24)%24
-    :date.getHours()+date.getMinutes()/60+date.getSeconds()/3600;
+  const override=typeof hourOverride==='number'&&Number.isFinite(hourOverride);
+  const hour=override?wrap(hourOverride,24):date.getHours()+date.getMinutes()/60+date.getSeconds()/3600;
+  let at=date;
+  if(override){
+    at=new Date(date);
+    at.setHours(Math.floor(hour),0,0,0);
+    at.setMinutes((hour%1)*60);
+  }
   const altitude=Math.sin((hour-6)*Math.PI/12);
-  return {hour,day:smooth(-.21,.3,altitude),night:1-smooth(-.34,.01,altitude),warm:1-smooth(.03,.42,Math.abs(altitude)),sun:clamp(altitude),moon:clamp(-altitude)};
+  const phase=wrap((at.getTime()-REFERENCE_NEW_MOON)/LUNATION_MS,1);
+  const illumination=(1-Math.cos(phase*2*Math.PI))/2;
+  const transit=wrap(12+24*phase,24);
+  const moonOffset=wrap(hour-transit+12,24)-12;
+  const moonAltitude=Math.cos(moonOffset*Math.PI/12);
+  const night=1-smooth(-.34,.01,altitude);
+  const moonOpacity=smooth(.008,.07,illumination)*smooth(.015,.12,moonAltitude)*night;
+  return {hour,day:smooth(-.21,.3,altitude),night,warm:1-smooth(.03,.42,Math.abs(altitude)),
+    sun:clamp(altitude),moon:{phase,illumination,altitude:moonAltitude,opacity:moonOpacity,
+      waxing:phase<.5,x:clamp(.5+moonOffset*.07,.08,.92)}};
 }
-export function initOceanScene(canvas,{hourOverride=null}={}){
+export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
   const c=canvas.getContext('2d',{alpha:false});
   if(!c)return {destroy(){},render(){}};
   const media=globalThis.matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,7 +42,7 @@ export function initOceanScene(canvas,{hourOverride=null}={}){
   const path=(points)=>{c.beginPath();for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)c.lineTo(x*W,y*H);else c.moveTo(x*W,y*H);}c.closePath();};
   const horizon=.43;
   function render(now=performance.now()){
-    const sky=skyAt(new Date(),hourOverride);
+    const sky=skyAt(dateOverride??new Date(),hourOverride);
     const {day,night,warm}=sky;
     const t=media.matches?0:(now-(epoch??=now))/1000;
     const g=c.createLinearGradient(0,0,0,H*horizon);
@@ -37,13 +56,28 @@ export function initOceanScene(canvas,{hourOverride=null}={}){
     }
     const lightX=W*mix(.17,.83,clamp((sky.hour-6)/12));
     const isSun=sky.hour>=6&&sky.hour<18;
-    const cx=isSun?lightX:W*mix(.79,.27,((sky.hour+6)%24)/12);
-    const cy=H*(horizon-.035-(isSun?sky.sun:sky.moon)*.32);
-    const glow=c.createRadialGradient(cx,cy,2,cx,cy,Math.min(W,H)*(isSun?.35:.19));
-    glow.addColorStop(0,isSun?`rgba(255,198,130,${.28+.27*warm})`:'rgba(203,225,252,.24)');
-    glow.addColorStop(1,'rgba(198,220,254,0)');
-    c.fillStyle=glow;c.fillRect(0,0,W,H*horizon);
-    c.fillStyle=isSun?'#fff4ce':'#e2edfb';c.beginPath();c.arc(cx,cy,Math.min(W,H)*(isSun?.024:.017),0,2*Math.PI);c.fill();
+    const {moon}=sky;
+    const cx=isSun?lightX:W*moon.x;
+    const cy=H*(horizon-.035-(isSun?sky.sun:clamp(moon.altitude))*.32);
+    const bodyOpacity=isSun?1:moon.opacity;
+    if(bodyOpacity>.005){
+      const glow=c.createRadialGradient(cx,cy,2,cx,cy,Math.min(W,H)*(isSun?.35:.19));
+      glow.addColorStop(0,isSun?`rgba(255,198,130,${.28+.27*warm})`
+        :`rgba(203,225,252,${.23*bodyOpacity*moon.illumination})`);
+      glow.addColorStop(1,'rgba(198,220,254,0)');
+      c.fillStyle=glow;c.fillRect(0,0,W,H*horizon);
+      const r=Math.min(W,H)*(isSun?.024:.017);
+      c.save();c.translate(cx,cy);c.globalAlpha=bodyOpacity;c.fillStyle=isSun?'#fff4ce':'#e2edfb';c.beginPath();
+      if(isSun)c.arc(0,0,r,0,2*Math.PI);
+      else{
+        // Draw the lit side only: its second boundary is the phase terminator.
+        c.scale(moon.waxing?1:-1,1);
+        const terminator=(1-2*moon.illumination)*r*4/3;
+        c.arc(0,0,r,-Math.PI/2,Math.PI/2);
+        c.bezierCurveTo(terminator,r,terminator,-r,0,-r);c.closePath();
+      }
+      c.fill();c.restore();
+    }
     // Painted streaks, not hard geometric cloud cards.
     for(let i=0;i<4;i++){
       const x=((.23+i*.27+t*(.0019+i*.00027))%1.35-.10)*W;
@@ -71,10 +105,10 @@ export function initOceanScene(canvas,{hourOverride=null}={}){
         if(j===-1||((j+row)%8===0&&row>6))c.moveTo(W*x,yy);else c.lineTo(W*x,yy);
       }c.stroke();
     }
-    for(let i=0;i<24;i++){
+    for(let i=0;i<24&&(isSun||bodyOpacity>.005);i++){
       const z=i/24, x=cx+(Math.sin(i*32.7+t*.9)*W*.047)*z;
       const y=H*(horizon+.27*z*z);
-      c.fillStyle=`rgba(${isSun?'255,224,163':'196,222,255'},${(.045+.16*z)*(1-z*.62)})`;
+      c.fillStyle=`rgba(${isSun?'255,224,163':'196,222,255'},${(.045+.16*z)*(1-z*.62)*(isSun?1:bodyOpacity*moon.illumination)})`;
       c.fillRect(x-W*.016*z,y,W*(.013+.058*z),.45+z*H*.004);
     }
     // Layered coastal bluff. Clear sightline occupies the top 72% of the screen.
