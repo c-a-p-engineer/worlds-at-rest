@@ -39,6 +39,7 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
   const rng=random(7118);
   const stars=Array.from({length:64},()=>[rng(), rng()*.36, .35+rng()*1.1, .25+rng()*.65]);
   const flecks=Array.from({length:280},()=>[rng(),rng(),rng()]);
+  const skyMist=Array.from({length:6},()=>[rng(), .10+rng()*.21, .75+rng()*.7]);
   let W=1,H=1,raf=0,dead=false,epoch=null,painted=-1;
   const path=(points)=>{c.beginPath();for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)c.lineTo(x*W,y*H);else c.moveTo(x*W,y*H);}c.closePath();};
   const horizon=.43;
@@ -79,13 +80,46 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
       }
       c.fill();c.restore();
     }
-    // Painted streaks, not hard geometric cloud cards.
-    for(let i=0;i<4;i++){
-      const x=((.23+i*.27+t*(.0019+i*.00027))%1.35-.10)*W;
-      const y=(.10+i*.053)*H;
-      const cloud=c.createRadialGradient(x,y,0,x,y,W*.20);
-      cloud.addColorStop(0,`rgba(242,238,229,${.11+.20*day})`);cloud.addColorStop(1,'rgba(242,238,229,0)');
-      c.save();c.translate(0,y*.86);c.scale(1,.14);c.fillStyle=cloud;c.fillRect(x-W*.22,y-W*.22,W*.44,W*.44);c.restore();
+    // Thin cloud banks drift at different speeds. Soft overlapping lobes avoid hard sprites.
+    for(let i=0;i<skyMist.length;i++){
+      const [seed,level,scale]=skyMist[i];
+      const x=(wrap(seed+t*(.00062+i*.00013),1.5)-.25)*W;
+      const y=level*H;
+      const r=Math.min(W*.16,H*.24)*scale;
+      c.save();c.translate(x,y);c.scale(1,.19);
+      for(let j=0;j<3;j++){
+        const px=(j-1)*r*.68,py=Math.sin(i*2.3+j*1.6)*r*.18;
+        const radius=r*(.65+(j===1?.35:0));
+        const cloud=c.createRadialGradient(px,py,0,px,py,radius);
+        cloud.addColorStop(0,`rgba(246,242,234,${(.045+.16*day)*(.85+.15*warm)})`);
+        cloud.addColorStop(.48,`rgba(237,235,229,${.022+.076*day})`);
+        cloud.addColorStop(1,'rgba(228,232,240,0)');
+        c.fillStyle=cloud;c.fillRect(px-radius,py-radius,radius*2,radius*2);
+      }
+      c.restore();
+    }
+    // An occasional pair of distant gulls, never a continuous loop across the book.
+    const pass=wrap(t-9,104);
+    if(!media.matches&&day>.12&&pass<30){
+      const forward=Math.floor((t-9)/104)%2===0;
+      c.save();
+      c.lineCap='round';
+      const alpha=smooth(0,4,pass)*(1-smooth(25,30,pass))*day;
+      c.strokeStyle=`rgba(43,66,75,${.52*alpha})`;
+      c.lineWidth=Math.max(.6,Math.min(W,H)*.0011);
+      for(let i=0;i<2;i++){
+        const q=pass/30, base=forward?.09+q*.67:.91-q*.67;
+        const x=W*(base+(forward?-1:1)*i*.058);
+        const y=H*(.33+i*.023+.013*Math.sin(q*5+i));
+        const span=Math.min(W*.010,H*.008)*(1-i*.18);
+        const beat=.31+.53*Math.pow(Math.max(0,Math.sin(pass*2.9+i*.9)),3);
+        c.beginPath();
+        c.moveTo(x-span,y-span*beat);
+        c.quadraticCurveTo(x-span*.56,y-span*.70,x,y);
+        c.quadraticCurveTo(x+span*.56,y-span*.70,x+span,y-span*beat);
+        c.stroke();
+      }
+      c.restore();
     }
     const water=c.createLinearGradient(0,H*horizon,0,H*.92);
     water.addColorStop(0,rgb([55,86,117],[113,184,200],day));
@@ -113,11 +147,18 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
     air.addColorStop(.42,`rgba(199,221,220,${.06+.28*day})`);
     air.addColorStop(1,'rgba(199,221,220,0)');
     c.fillStyle=air;c.fillRect(0,H*(horizon-.018),W,H*.043);
-    for(let i=0;i<24&&(isSun||bodyOpacity>.005);i++){
-      const z=i/24, x=cx+(Math.sin(i*32.7+t*.9)*W*.047)*z;
-      const y=H*(horizon+.27*z*z);
-      c.fillStyle=`rgba(${isSun?'255,224,163':'196,222,255'},${(.045+.16*z)*(1-z*.62)*(isSun?1:bodyOpacity*moon.illumination)})`;
-      c.fillRect(x-W*.016*z,y,W*(.013+.058*z),.45+z*H*.004);
+    // Dappled reflections open gradually and shimmer, rather than a stack of uniform bars.
+    for(let i=0;i<46&&(isSun||bodyOpacity>.005);i++){
+      const z=(i+.5)/46;
+      const x=cx+(Math.sin(i*32.7+t*.37)*W*.081)*z;
+      const y=H*(horizon+.30*z*z);
+      const shimmer=.45+.55*Math.pow(Math.sin(i*1.71+t*(.49+z*.6)),2);
+      const half=W*(.003+.029*z)*(.50+.65*Math.pow(Math.sin(i*4.7),2));
+      const opacity=(.04+.18*z)*shimmer*(isSun?1:bodyOpacity*moon.illumination);
+      const color=isSun?'255,224,171':'198,221,255';
+      const light=c.createLinearGradient(x-half,y,x+half,y);
+      light.addColorStop(0,`rgba(${color},0)`);light.addColorStop(.5,`rgba(${color},${opacity})`);light.addColorStop(1,`rgba(${color},0)`);
+      c.fillStyle=light;c.fillRect(x-half,y,half*2,.35+z*H*.0022);
     }
     // Layered coastal bluff. Clear sightline occupies the top 72% of the screen.
     path([[0,.82],[.11,.79],[.24,.77],[.38,.78],[.52,.83],[.67,.80],[.85,.73],[1,.71],[1,1],[0,1]]);
@@ -130,7 +171,7 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
     paintCoastRocks(c,W,H,day,warm,lightX);
     for(const [x,y,s] of flecks){
       const edge=.851-.085*smooth(.72,1,x), py=edge+y*(1-edge);
-      const dir=(s-.5)*.027+Math.sin(t*.75+x*13+y*3)*.004;
+      const dir=(s-.5)*.027+Math.sin(t*.64-x*10+y*3)*(.0017+.0023*smooth(-.65,.95,Math.sin(t*.20-x*7)));
       const length=(.009+s*.041)*(.45+.6*y), width=(.00055+s*.0011)*(.6+y);
       c.beginPath();c.moveTo((x-width)*W,py*H);
       c.quadraticCurveTo((x+dir*.18)*W,(py-length*.60)*H,(x+dir)*W,(py-length)*H);

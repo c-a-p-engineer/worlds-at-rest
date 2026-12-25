@@ -1,4 +1,4 @@
-import {initOceanScene} from './ocean-scene.mjs?v=12';
+import {initOceanScene} from './ocean-scene.mjs?v=13';
 
 const catalog = {
   space: {label:'宇宙', mark:'✶', books:[
