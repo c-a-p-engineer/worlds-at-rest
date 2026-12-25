@@ -348,6 +348,7 @@ function stop() {
     pending.clear();worker?.terminate();worker=null;
   }
   if(source){source.onended=null;try{source.stop()}catch{}source=null;}
+  if(bookCue){try{bookCue.stop()}catch{}bookCue=null;}
   cancelSegment?.();cancelSegment=null;highlight(null);
 }
 function next() {
@@ -407,8 +408,9 @@ function request(text){
   });
 }
 let hold=false, secondsLeft=0, oldTimerText='', speechPlan=[], speechCursor=0, activeSentence=null;
-let cancelSegment=null;
+let cancelSegment=null, bookCuePlayed=false, bookCue=null;
 function prepareReading(title,text) {
+  bookCuePlayed=false;
   const target=$('excerpt');
   const pieces=text.match(/[^。！？!?\n]+(?:[。！？!?]+[」』】）”’]*)?|[。！？!?\n]+/gu)||[text];
   const fragments=pieces.join('')===text?pieces:[text];
@@ -466,6 +468,23 @@ function updateTimer() {
   if(oldTimerText!==text){$('book-timer').textContent=text;oldTimerText=text;}
 }
 function stillReading(key) { return key===token && state==='read' && audible; }
+// One quiet cue, on the same clock as the speech buffer. Suspending the
+// context pauses both, and skipping the book cancels both scheduled sources.
+function queueBookCue(at) {
+  const tone=actx.createOscillator(), envelope=actx.createGain();
+  tone.type='sine';tone.frequency.value=880;
+  envelope.gain.setValueAtTime(.0001,at);
+  envelope.gain.exponentialRampToValueAtTime(.055,at+.012);
+  envelope.gain.exponentialRampToValueAtTime(.0001,at+.17);
+  tone.connect(envelope).connect(actx.destination);
+  tone.onended=()=>{
+    if(bookCue===tone)bookCue=null;
+    tone.disconnect();envelope.disconnect();
+  };
+  tone.start(at);
+  tone.stop(at+.18);
+  bookCue=tone;
+}
 async function playChibi(segment,key) {
   if(!actx)throw Error('Web Audio unavailable');
   const reply=await request(segment.text);
@@ -487,7 +506,13 @@ async function playChibi(segment,key) {
       highlight(null);resolve(true);
     };
     try {
-      clip.start();
+      const cue=!bookCuePlayed;
+      const at=actx.currentTime+.006;
+      clip.start(cue?at+.195:0);
+      if(cue){
+        bookCuePlayed=true;
+        try{queueBookCue(at);}catch{ /* The cue never prevents narration. */ }
+      }
       highlight(segment);describe(voice+' ／ 朗読中');
     }catch(error){source=null;cancelSegment=null;reject(error);}
   });
