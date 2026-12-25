@@ -1,3 +1,4 @@
+import {paintCoastRocks} from './coast-mesh.mjs';
 const clamp = (v,a=0,b=1) => Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const rgb=(a,b,t)=>`rgb(${a.map((x,i)=>Math.round(mix(x,b[i],t))).join(',')})`;
@@ -37,7 +38,7 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
   const media=globalThis.matchMedia('(prefers-reduced-motion: reduce)');
   const rng=random(7118);
   const stars=Array.from({length:64},()=>[rng(), rng()*.36, .35+rng()*1.1, .25+rng()*.65]);
-  const flecks=Array.from({length:120},()=>[rng(),rng(),rng()]);
+  const flecks=Array.from({length:280},()=>[rng(),rng(),rng()]);
   let W=1,H=1,raf=0,dead=false,epoch=null,painted=-1;
   const path=(points)=>{c.beginPath();for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)c.lineTo(x*W,y*H);else c.moveTo(x*W,y*H);}c.closePath();};
   const horizon=.43;
@@ -91,20 +92,27 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
     water.addColorStop(.18,rgb([26,69,103],[39,132,160],day));
     water.addColorStop(1,rgb([12,39,73],[17,100,126],day));
     c.fillStyle=water;c.fillRect(0,H*horizon,W,H*(1-horizon));
-    // Layered, slower distant wavelets, stronger motion toward the viewer.
-    for(let row=0;row<26;row++){
-      const q=(row+1)/26, spread=q*q, y=horizon+.46*spread;
-      c.lineWidth=.5+1.65*spread;
-      c.strokeStyle=`rgba(${day>.5?'194,239,232':'145,190,220'},${(.09+.22*spread)*(.66+.34*day)})`;
-      c.beginPath();
-      for(let j=-1;j<=32;j++){
-        const x=j/30;
-        const piece=Math.sin(x*(25+9*q)+t*(.62+q*.9)+row*.72)
-          +.41*Math.sin(x*56-t*.7+row*.49);
-        const yy=(y+(q*.006+.0018)*piece)*H;
-        if(j===-1||((j+row)%8===0&&row>6))c.moveTo(W*x,yy);else c.lineTo(W*x,yy);
-      }c.stroke();
+    // The bands converge at the horizon; individual whitecaps break up instead of drawing stripes.
+    for(let row=0;row<36;row++){
+      const q=(row+1)/36, spread=q*q, y=horizon+.47*spread;
+      for(let j=0;j<18;j++){
+        const x=(j+.5+.35*Math.sin(row*7.63+j*15.27))/18;
+        const phase=row*2.3+j*3.7, swell=Math.sin(phase+t*(.49+q*.7));
+        const d=(spread*.014+.0017)*(1.2+.72*Math.sin(phase*.71));
+        const yy=y+swell*(.0009+.005*q);
+        const a=(.022+.14*q)*(.66+.34*day)*(.54+.46*swell*swell);
+        c.beginPath();c.moveTo((x-d)*W,yy*H);
+        c.quadraticCurveTo(x*W,(yy-.0015-.0023*q)*H,(x+d)*W,(yy+.0006*q)*H);
+        c.lineWidth=.38+1.22*spread;
+        c.strokeStyle=`rgba(167,218,222,${a})`;c.stroke();
+      }
     }
+    // Air haze gently softens the hard boundary between sky and sea.
+    const air=c.createLinearGradient(0,H*(horizon-.018),0,H*(horizon+.025));
+    air.addColorStop(0,'rgba(199,221,220,0)');
+    air.addColorStop(.42,`rgba(199,221,220,${.06+.28*day})`);
+    air.addColorStop(1,'rgba(199,221,220,0)');
+    c.fillStyle=air;c.fillRect(0,H*(horizon-.018),W,H*.043);
     for(let i=0;i<24&&(isSun||bodyOpacity>.005);i++){
       const z=i/24, x=cx+(Math.sin(i*32.7+t*.9)*W*.047)*z;
       const y=H*(horizon+.27*z*z);
@@ -119,13 +127,17 @@ export function initOceanScene(canvas,{hourOverride=null,dateOverride=null}={}){
     grass.addColorStop(0,rgb([27,58,52],[110,156,75],day));
     grass.addColorStop(1,rgb([11,33,36],[44,92,55],day));
     c.fillStyle=grass;c.fill();
+    paintCoastRocks(c,W,H,day,warm,lightX);
     for(const [x,y,s] of flecks){
-      const edge=.845-.08*smooth(.72,1,x), py=edge+y*(1-edge);
-      const dir=(s-.5)*.016+Math.sin(t*.8+x*9)*.0019;
-      c.beginPath();c.moveTo(x*W,py*H);
-      c.quadraticCurveTo((x+dir*.5)*W,(py-.009-s*.01)*H,(x+dir)*W,(py-.014-s*.026)*H);
-      c.strokeStyle=rgb([39+36*s,70+34*s,55+12*s],[80+90*s,120+56*s,54+51*s],day);
-      c.lineWidth=.7+1.3*y;c.stroke();
+      const edge=.851-.085*smooth(.72,1,x), py=edge+y*(1-edge);
+      const dir=(s-.5)*.027+Math.sin(t*.75+x*13+y*3)*.004;
+      const length=(.009+s*.041)*(.45+.6*y), width=(.00055+s*.0011)*(.6+y);
+      c.beginPath();c.moveTo((x-width)*W,py*H);
+      c.quadraticCurveTo((x+dir*.18)*W,(py-length*.60)*H,(x+dir)*W,(py-length)*H);
+      c.quadraticCurveTo((x+dir*.46+width)*W,(py-length*.50)*H,(x+width)*W,py*H);
+      c.closePath();
+      c.fillStyle=rgb([24+34*s,50+33*s,44+12*s],[53+88*s,93+64*s,39+36*s],day);
+      c.fill();
     }
   }
   function resize(){
